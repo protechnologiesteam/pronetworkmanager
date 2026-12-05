@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>ProNetworkManager</title>
+<style>
+  :root { --bg:#0d1117; --card:#161b22; --line:#30363d; --text:#e6edf3; --muted:#8b949e; --accent:#2f81f7; --ok:#3fb950; --bad:#f85149; --warn:#d29922; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 "Segoe UI", system-ui, sans-serif; user-select:none; }
+  header { display:flex; align-items:center; gap:10px; padding:16px 18px; border-bottom:1px solid var(--line); }
+  .logo { width:34px; height:34px; border-radius:9px; background:linear-gradient(135deg,#2f81f7,#a371f7); display:grid; place-items:center; font-weight:700; font-size:18px; }
+  h1 { font-size:16px; margin:0; } .sub { color:var(--muted); font-size:12px; }
+  main { padding:16px 18px; display:flex; flex-direction:column; gap:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .card h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 10px; font-weight:600; }
+  .status { display:flex; align-items:center; gap:12px; }
+  .big { width:14px; height:14px; border-radius:50%; background:var(--muted); flex:none; }
+  .big.on { background:var(--ok); box-shadow:0 0 10px var(--ok); } .big.wait { background:var(--warn); }
+  .status .t { font-size:17px; font-weight:600; } .status .d { color:var(--muted); font-size:12px; }
+  .spacer { flex:1; }
+  .mono { font-family:Consolas, "Cascadia Mono", monospace; user-select:text; }
+  .ip { font-size:24px; font-weight:600; }
+  .row { display:flex; justify-content:space-between; align-items:center; padding:6px 0; }
+  .row + .row { border-top:1px solid var(--line); }
+  .muted { color:var(--muted); }
+  button { background:#21262d; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:7px 12px; font:inherit; cursor:pointer; }
+  button:hover { border-color:var(--muted); } button:disabled { opacity:.5; cursor:default; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.danger { color:var(--bad); }
+  input { width:100%; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font:inherit; margin-bottom:8px; user-select:text; }
+  input:focus { outline:none; border-color:var(--accent); }
+  label { font-size:12px; color:var(--muted); display:block; margin-bottom:4px; }
+  .err { color:var(--bad); font-size:12px; min-height:16px; user-select:text; word-break:break-word; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--line); margin-right:8px; }
+  .dot.on { background:var(--ok); }
+  .hide { display:none !important; }
+  .inline { display:flex; gap:8px; } .inline input { margin:0; }
+  .foot { display:flex; gap:8px; justify-content:flex-end; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">P</div>
+  <div><h1>ProNetworkManager</h1><div class="sub">Pro Technologies</div></div>
+</header>
+
+<!-- İlk katılım -->
+<main id="join" class="hide">
+  <div class="card">
+    <h2>ProNet'e katıl</h2>
+    <label>Sunucu</label><input id="jServer" placeholder="192.168.1.150:8470">
+    <label>Auth key</label><input id="jKey" placeholder="pnk-..." type="password">
+    <label>Cihaz adı (boş: bilgisayar adı)</label><input id="jName">
+    <div class="err" id="jErr"></div>
+    <div class="foot"><button class="primary" id="jBtn">Katıl</button></div>
+  </div>
+</main>
+
+<!-- Bağlı/bağlı değil -->
+<main id="main" class="hide">
+  <div class="card status">
+    <div class="big" id="sDot"></div>
+    <div><div class="t" id="sText">–</div><div class="d" id="sDesc"></div></div>
+    <div class="spacer"></div>
+    <button id="toggle">Bağlan</button>
+  </div>
+
+  <div class="card" id="selfCard">
+    <h2>Bu cihaz</h2>
+    <div class="row"><span class="muted">Adres</span><span class="mono ip" id="selfIP">–</span></div>
+    <div class="row"><span class="muted">Ad / numara</span><span id="selfName">–</span></div>
+    <div class="row"><span class="muted">Görünüm bloğu</span><span class="mono" id="selfBlock">–</span></div>
+    <div style="margin-top:10px">
+      <label>Bu cihazın ağı göreceği bloğu değiştir (ör. 10.10.3.* — otomatik için "auto")</label>
+      <div class="inline"><input id="blk" placeholder="10.10.3.*"><button id="blkBtn">Değiştir</button></div>
+      <div class="err" id="blkErr"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Cihazlar</h2>
+    <div id="peers"></div>
+    <div class="muted hide" id="noPeers">Ağda başka cihaz yok.</div>
+  </div>
+
+  <div class="foot"><span class="muted mono" id="srv" style="margin-right:auto;font-size:12px;align-self:center"></span><button class="danger" id="leave">Ağdan ayrıl</button></div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const App = () => window.go.main.App;
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const view = (b) => String(b || "").replace(/\.0\/24$/, ".*");
+let st = null;
+
+function render() {
+  $("join").classList.toggle("hide", st.registered);
+  $("main").classList.toggle("hide", !st.registered);
+  if (!st.registered) return;
+  const running = st.connected || st.connecting || !!st.self;
+  $("sDot").className = "big " + (st.connected ? "on" : st.connecting ? "wait" : "");
+  $("sText").textContent = st.connected ? "Bağlı" : st.connecting ? "Bağlanıyor…" : "Bağlı değil";
+  $("sDesc").textContent = st.error ? st.error : st.connected ? (st.network + " ağı") : "";
+  $("sDesc").style.color = st.error ? "var(--bad)" : "";
+  $("toggle").textContent = running ? "Bağlantıyı kes" : "Bağlan";
+  $("toggle").className = running ? "" : "primary";
+  $("srv").textContent = st.server;
+  const s = st.self;
+  $("selfIP").textContent = s ? s.ip : "–";
+  $("selfName").textContent = s ? `${s.name} · .${s.index}` : st.name;
+  $("selfBlock").textContent = s ? view(s.block) : "–";
+  $("peers").innerHTML = st.peers.map(p => `
+    <div class="row"><span><span class="dot ${p.online ? "on" : ""}"></span>${esc(p.name)} <span class="muted">.${p.index}</span></span>
+    <span class="mono">${esc(p.ip)}</span></div>`).join("");
+  $("noPeers").classList.toggle("hide", st.peers.length > 0 || !s);
+}
+
+async function refresh() {
+  try { st = await App().Status(); render(); } catch (e) { console.error(e); }
+}
+
+async function busy(btn, fn, errEl) {
+  btn.disabled = true; if (errEl) errEl.textContent = "";
+  try { await fn(); } catch (e) { if (errEl) errEl.textContent = String(e); }
+  btn.disabled = false; refresh();
+}
+
+$("jBtn").onclick = () => busy($("jBtn"), () => App().Join($("jServer").value, $("jKey").value, $("jName").value), $("jErr"));
+$("toggle").onclick = () => busy($("toggle"), () => (st.self || st.connecting) ? App().Disconnect() : App().Connect(), null);
+$("blkBtn").onclick = () => busy($("blkBtn"), async () => { await App().SetBlock($("blk").value); $("blk").value = ""; }, $("blkErr"));
+$("leave").onclick = () => busy($("leave"), () => App().Leave(), null);
+
+window.addEventListener("load", () => { refresh(); setInterval(refresh, 1500); });
+</script>
+</body>
+</html>
