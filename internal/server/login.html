@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Pro Network Manager — Giriş</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap');
+  :root{
+    --bg-0:#03060f; --blue-electric:#0057ff; --blue-glow:#3d8bff; --blue-soft:#9fc4ff;
+    --ink:#eaf1ff; --ink-dim:#7f93bd; --line:rgba(150,180,255,0.14); --card:rgba(10,18,40,0.72);
+    --bad:#ff6b7a; --ok:#4ade80;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{min-height:100%;background:var(--bg-0);color:var(--ink);
+    font-family:'Space Grotesk',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;}
+  .bg-field{position:fixed;inset:0;z-index:-1;pointer-events:none;background:
+      radial-gradient(ellipse 800px 500px at 50% 0%, rgba(0,87,255,0.22), transparent 60%),
+      radial-gradient(ellipse 1000px 700px at 50% 100%, rgba(0,40,120,0.25), transparent 60%), var(--bg-0);}
+  .bg-grid{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:0.3;
+    background-image:linear-gradient(var(--line) 1px, transparent 1px),linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size:64px 64px;
+    mask-image:radial-gradient(ellipse 70% 55% at 50% 30%, black 10%, transparent 75%);
+    -webkit-mask-image:radial-gradient(ellipse 70% 55% at 50% 30%, black 10%, transparent 75%);}
+  body{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:6vh 5vw;}
+  .brand{font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:0.3em;text-transform:uppercase;color:var(--ink-dim);}
+  h1{margin-top:10px;font-size:clamp(22px,3.4vw,30px);font-weight:700;letter-spacing:-0.01em;text-align:center;
+    background:linear-gradient(135deg, var(--ink), var(--blue-soft));-webkit-background-clip:text;background-clip:text;color:transparent;}
+  .lead{margin-top:8px;color:var(--ink-dim);font-size:14.5px;line-height:1.6;text-align:center;max-width:420px;}
+  .card{margin-top:26px;width:100%;max-width:400px;background:var(--card);border:1px solid var(--line);
+    border-radius:18px;padding:24px;backdrop-filter:blur(8px);}
+  .card + .card{margin-top:14px;}
+  label{display:block;font-size:12px;color:var(--ink-dim);margin:12px 0 6px;letter-spacing:0.02em;}
+  input,select{width:100%;padding:11px 13px;border-radius:10px;border:1px solid rgba(120,175,255,0.25);
+    background:rgba(0,10,30,0.6);color:var(--ink);font:inherit;font-size:14px;outline:none;}
+  input:focus,select:focus{border-color:var(--blue-glow);}
+  button{width:100%;margin-top:16px;padding:12px 18px;border-radius:12px;border:0;cursor:pointer;
+    font:inherit;font-weight:700;font-size:14px;letter-spacing:0.01em;color:#fff;
+    background:linear-gradient(135deg, var(--blue-electric), var(--blue-glow));
+    box-shadow:0 10px 30px rgba(0,87,255,0.3);transition:transform .2s, filter .2s;}
+  button:hover{transform:translateY(-1px);filter:brightness(1.08);}
+  button:disabled{opacity:.55;cursor:default;transform:none;}
+  button.ghost{background:transparent;box-shadow:none;border:1px solid rgba(120,175,255,0.3);color:var(--blue-soft);}
+  button.google{background:#fff;color:#1f2937;box-shadow:none;display:flex;align-items:center;justify-content:center;gap:10px;}
+  .or{display:flex;align-items:center;gap:10px;margin:18px 0 4px;color:var(--ink-dim);font-size:12px;}
+  .or::before,.or::after{content:"";flex:1;height:1px;background:var(--line);}
+  .links{display:flex;justify-content:space-between;margin-top:12px;font-size:12.5px;}
+  .links a{color:var(--blue-soft);text-decoration:none;cursor:pointer;}
+  .err{color:var(--bad);font-size:13px;margin-top:12px;min-height:1px;line-height:1.5;}
+  .note{color:var(--ink-dim);font-size:13px;line-height:1.6;}
+  .who{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:var(--ink-dim);}
+  .who b{color:var(--ink);font-weight:600;word-break:break-all;}
+  .who a{color:var(--blue-soft);cursor:pointer;white-space:nowrap;}
+  .device{font-family:'JetBrains Mono',monospace;color:var(--blue-soft);background:rgba(0,87,255,0.08);
+    border:1px solid rgba(120,175,255,0.25);padding:8px 12px;border-radius:10px;margin-top:10px;word-break:break-all;}
+  .invite{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px;}
+  .invite input{width:auto;}
+  .ok{color:var(--ok);font-size:40px;text-align:center;}
+  .hide{display:none !important;}
+  h2{font-size:15px;font-weight:600;margin-bottom:4px;}
+  .tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:12px;background:rgba(0,10,30,0.6);
+    border:1px solid var(--line);margin-bottom:18px;}
+  .tabs button{margin:0;padding:9px;border-radius:9px;background:transparent;box-shadow:none;color:var(--ink-dim);font-weight:600;}
+  .tabs button:hover{transform:none;color:var(--ink);}
+  .tabs button.on{background:linear-gradient(135deg, var(--blue-electric), var(--blue-glow));color:#fff;box-shadow:0 6px 18px rgba(0,87,255,0.3);}
+  .field{position:relative;} .field input{padding-right:44px;}
+  .eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:32px;height:32px;margin:0;padding:0;border-radius:8px;
+    background:none;box-shadow:none;color:var(--ink-dim);display:grid;place-items:center;}
+  .eye:hover{transform:translateY(-50%);color:var(--ink);background:rgba(120,175,255,0.08);filter:none;}
+  .eye svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;}
+  .meter{display:flex;gap:5px;margin-top:10px;} .meter i{flex:1;height:4px;border-radius:4px;background:rgba(120,175,255,0.15);transition:background .25s;}
+  .hint{font-size:12px;color:var(--ink-dim);margin-top:6px;}
+  .forgot-row{display:flex;justify-content:flex-end;margin-top:8px;font-size:12.5px;}
+  .forgot-row a,.back{color:var(--blue-soft);cursor:pointer;text-decoration:none;}
+  .back{display:inline-flex;align-items:center;gap:6px;font-size:13px;margin-bottom:14px;}
+  .icon{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;margin:2px auto 14px;
+    background:linear-gradient(135deg, rgba(0,87,255,0.25), rgba(61,139,255,0.1));border:1px solid rgba(120,175,255,0.3);}
+  .icon svg{width:26px;height:26px;stroke:var(--blue-soft);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+  .center{text-align:center;} .center .note{margin-top:6px;}
+  .msg{font-size:13px;margin-top:12px;line-height:1.5;color:var(--ok);}
+  .card{animation:rise .3s ease both;} @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  input.code{font-family:'JetBrains Mono',monospace;font-size:20px;letter-spacing:0.3em;text-align:center;text-transform:uppercase;}
+  .tip{margin-top:14px;padding:10px 12px;border-radius:10px;background:rgba(0,87,255,0.08);border:1px solid var(--line);
+    font-size:12.5px;color:var(--ink-dim);line-height:1.55;}
+  footer{margin-top:40px;font-size:11px;color:var(--ink-dim);letter-spacing:0.05em;}
+</style>
+</head>
+<body>
+  <div class="bg-field"></div>
+  <div class="bg-grid"></div>
+
+  <div class="brand">Pro Network Manager</div>
+  <h1 id="title">Giriş yap</h1>
+  <p class="lead" id="lead"></p>
+
+  <!-- 1. Giriş / Kayıt -->
+  <div class="card hide" id="signin">
+    <div class="tabs"><button type="button" id="tabIn" class="on">Giriş yap</button><button type="button" id="tabUp">Hesap oluştur</button></div>
+    <button class="google" id="google" type="button">
+      <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+      <span id="googleText">Google ile giriş yap</span>
+    </button>
+    <div class="or">ya da e-posta ile</div>
+    <form id="emailForm">
+      <label for="email">E-posta</label>
+      <input id="email" type="email" autocomplete="email" placeholder="ad@ornek.com" required>
+      <label for="password">Şifre</label>
+      <div class="field">
+        <input id="password" type="password" autocomplete="current-password" required>
+        <button type="button" class="eye" data-for="password" aria-label="Şifreyi göster"></button>
+      </div>
+      <div id="upBox" class="hide">
+        <div class="meter"><i></i><i></i><i></i><i></i></div>
+        <div class="hint" id="strength">En az 8 karakter; harf, rakam ve sembol karıştır.</div>
+        <label for="password2">Şifre (tekrar)</label>
+        <div class="field">
+          <input id="password2" type="password" autocomplete="new-password">
+          <button type="button" class="eye" data-for="password2" aria-label="Şifreyi göster"></button>
+        </div>
+      </div>
+      <div class="forgot-row" id="forgotRow"><a id="forgot">Şifremi unuttum</a></div>
+      <button type="submit" id="emailBtn">Giriş yap</button>
+    </form>
+    <div class="err" id="signinErr"></div>
+  </div>
+
+  <!-- 1b. Şifremi unuttum -->
+  <div class="card hide" id="forgotCard">
+    <a class="back" id="backFromForgot">← Girişe dön</a>
+    <div id="forgotForm">
+      <div class="icon"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.3"/></svg></div>
+      <div class="center"><h2>Şifreni mi unuttun?</h2>
+        <p class="note">Hesabının e-posta adresini yaz; yeni şifre belirlemen için bir bağlantı gönderelim.</p></div>
+      <form id="fForm">
+        <label for="fEmail">E-posta</label>
+        <input id="fEmail" type="email" autocomplete="email" placeholder="ad@ornek.com" required>
+        <button type="submit" id="fBtn">Sıfırlama bağlantısı gönder</button>
+      </form>
+    </div>
+    <div id="forgotSent" class="hide center">
+      <div class="icon"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/></svg></div>
+      <h2>E-postanı kontrol et</h2>
+      <p class="note"><b id="fSentTo" style="color:var(--ink)"></b> adresine bir hesap kayıtlıysa, şifre sıfırlama bağlantısı birkaç dakika içinde gelecek.</p>
+      <div class="tip">Gelmediyse istenmeyen (spam) klasörüne bak. Bağlantı yaklaşık 1 saat geçerlidir.</div>
+      <button class="ghost" id="fResend" type="button">Yeniden gönder</button>
+    </div>
+    <div class="err" id="fErr"></div>
+  </div>
+
+  <!-- 2. E-posta doğrulama -->
+  <div class="card hide" id="verify">
+    <div class="center">
+      <div class="icon"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/></svg></div>
+      <h2>E-postanı doğrula</h2>
+      <p class="note" id="verifyText"></p>
+    </div>
+    <div class="tip">Bağlantıya tıkladıktan sonra bu sayfaya dön ve devam et. Gelmediyse spam klasörüne bak.</div>
+    <button id="verified" type="button">Doğruladım, devam et</button>
+    <button class="ghost" id="resend" type="button">Doğrulama e-postasını yeniden gönder</button>
+    <div class="links" style="justify-content:center"><a id="verifySwitch">Farklı hesapla giriş yap</a></div>
+    <div class="err" id="verifyErr"></div>
+  </div>
+
+  <!-- 3. Onay -->
+  <div class="card hide" id="approve">
+    <div class="who"><span>Giriş yapan: <b id="whoEmail"></b></span><a id="switch">Farklı hesap</a></div>
+
+    <div id="deviceBox" class="hide">
+      <label>Ağa eklenecek cihaz</label>
+      <div class="device" id="deviceName"></div>
+      <p class="note" style="margin-top:8px">Bu cihazı tanımıyorsan onaylama.</p>
+    </div>
+
+    <div id="invitesBox" class="hide">
+      <label>Davetler</label>
+      <div id="invites"></div>
+    </div>
+
+    <div id="pickBox" class="hide">
+      <label for="netPick">Cihazın ekleneceği ağ</label>
+      <select id="netPick"></select>
+    </div>
+
+    <div id="newNetBox" class="hide">
+      <label for="newNet">Ağının adı</label>
+      <input id="newNet" maxlength="48" placeholder="ör. Ev ağım">
+      <p class="note" style="margin-top:8px">Bu, senin ağın. Cihazlarını bu ağa ekler, başkalarını davet edebilirsin. Adı sonradan değiştirebilirsin.</p>
+    </div>
+
+    <label for="pairCode">Uygulamada görünen kod</label>
+    <input id="pairCode" class="code" maxlength="7" autocomplete="off" spellcheck="false" placeholder="ABC-123">
+    <p class="note" style="margin-top:8px">Girişi kendin başlattıysan bu kod uygulamada (ya da terminalde) yazıyor. Kodu bilmiyorsan, bu linki sana başkası göndermiş olabilir: <b style="color:var(--ink)">onaylama.</b></p>
+
+    <button id="approveBtn">Onayla</button>
+    <div class="err" id="approveErr"></div>
+  </div>
+
+  <!-- 4. Bitti -->
+  <div class="card hide" id="done">
+    <div class="ok">✓</div>
+    <h2 style="text-align:center;margin-top:8px" id="doneTitle"></h2>
+    <p class="note" style="text-align:center;margin-top:6px">Bu sekmeyi kapatıp uygulamaya dönebilirsin.</p>
+  </div>
+
+  <!-- Hata -->
+  <div class="card hide" id="fatal">
+    <h2>Giriş tamamlanamadı</h2>
+    <p class="note" id="fatalText" style="margin-top:6px"></p>
+  </div>
+
+  <footer>© 2026 Pro Technologies</footer>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword,
+  createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signOut, setPersistence,
+  browserSessionPersistence } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyDR2l7a-ctLiPejxTsiAHAqrgkohD1bYzE",
+  authDomain: "proconnect-by-protech.firebaseapp.com",
+  projectId: "proconnect-by-protech",
+  storageBucket: "proconnect-by-protech.firebasestorage.app",
+  messagingSenderId: "925267506927",
+  appId: "1:925267506927:web:8ffdebaf34fac79b5f8d1a",
+});
+const auth = getAuth(app);
+auth.languageCode = "tr";
+await setPersistence(auth, browserSessionPersistence); // oturum yalnızca bu sekmede kalır
+
+const $ = (id) => document.getElementById(id);
+const [, , kind, credit] = location.pathname.split("/");
+const isApp = kind === "app";
+let creating = false, session = null;
+
+$("title").textContent = isApp ? "Pro Network Manager'a giriş" : "Cihazı ağa ekle";
+$("lead").textContent = isApp
+  ? "Uygulamada hesabınla devam etmek için giriş yap."
+  : "Bir cihaz ağına katılmak istiyor. Giriş yapıp onayla.";
+
+function show(id) {
+  for (const s of ["signin", "forgotCard", "verify", "approve", "done", "fatal"]) $(s).classList.toggle("hide", s !== id);
+}
+function fatal(msg) { $("fatalText").textContent = msg; show("fatal"); }
+function errText(e) {
+  const c = e && e.code || "";
+  const m = {
+    "auth/invalid-credential": "E-posta ya da şifre hatalı.",
+    "auth/wrong-password": "E-posta ya da şifre hatalı.",
+    "auth/user-not-found": "Bu e-postayla bir hesap yok.",
+    "auth/email-already-in-use": "Bu e-postayla zaten bir hesap var; giriş yap.",
+    "auth/weak-password": "Bu şifre çok zayıf; daha uzun ve karışık bir şifre seç.",
+    "auth/missing-password": "Şifreni yaz.",
+    "auth/account-exists-with-different-credential": "Bu e-posta başka bir giriş yöntemiyle kayıtlı.",
+    "auth/invalid-email": "Geçersiz e-posta adresi.",
+    "auth/popup-closed-by-user": "Giriş penceresi kapatıldı.",
+    "auth/popup-blocked": "Tarayıcı giriş penceresini engelledi; açılır pencerelere izin ver.",
+    "auth/too-many-requests": "Çok fazla deneme; biraz sonra tekrar dene.",
+    "auth/network-request-failed": "Bağlantı hatası.",
+  };
+  return m[c] || (e && e.message) || String(e);
+}
+async function api(path, body) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const err = new Error(j.error || ("HTTP " + r.status)); err.status = r.status; throw err; }
+  return j;
+}
+
+// --- Ortak ---
+const EYE = '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF = '<svg viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a10 10 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+for (const b of document.querySelectorAll(".eye")) {
+  b.innerHTML = EYE;
+  b.onclick = () => { const i = $(b.dataset.for); const s = i.type === "password"; i.type = s ? "text" : "password"; b.innerHTML = s ? EYE_OFF : EYE; };
+}
+function score(p) {
+  let s = 0;
+  if (p.length >= 8) s++;
+  if (p.length >= 12) s++;
+  if (/[a-zçğıöşü]/.test(p) && /[A-ZÇĞİÖŞÜ]/.test(p)) s++;
+  if (/\d/.test(p) && /[^\w\s]/.test(p)) s++;
+  return p.length < 8 ? Math.min(s, 1) : Math.max(s, 1);
+}
+// cooldown: düğmeyi n saniye kilitler, kalan süreyi üstünde gösterir.
+function cooldown(btn, n) {
+  const label = btn.dataset.label || (btn.dataset.label = btn.textContent);
+  btn.disabled = true;
+  const tick = () => {
+    if (n <= 0) { btn.disabled = false; btn.textContent = label; return; }
+    btn.textContent = `${label} (${n--} sn)`; setTimeout(tick, 1000);
+  };
+  tick();
+}
+// Sunucu e-postası (Brevo) açıksa onu, değilse Firebase'in kendi e-postasını kullanır.
+async function sendVerify(user) {
+  try { await api("/login/api/verify", { id_token: await user.getIdToken() }); }
+  catch (e) { if (e.status === 501) await sendEmailVerification(user); else throw e; }
+}
+async function sendReset(email) {
+  try { await api("/login/api/reset", { email }); }
+  catch (e) { if (e.status === 501) await sendPasswordResetEmail(auth, email); else throw e; }
+}
+
+// --- Giriş / Kayıt ---
+function setMode(up) {
+  creating = up;
+  $("tabIn").classList.toggle("on", !up); $("tabUp").classList.toggle("on", up);
+  $("upBox").classList.toggle("hide", !up); $("forgotRow").classList.toggle("hide", up);
+  $("emailBtn").textContent = up ? "Hesap oluştur" : "Giriş yap";
+  $("googleText").textContent = up ? "Google ile kaydol" : "Google ile giriş yap";
+  $("password").autocomplete = up ? "new-password" : "current-password";
+  $("password2").required = up;
+  $("signinErr").textContent = "";
+}
+$("tabIn").onclick = () => setMode(false);
+$("tabUp").onclick = () => setMode(true);
+$("password").oninput = () => {
+  if (!creating) return;
+  const p = $("password").value, s = p ? score(p) : 0;
+  const col = ["", "var(--bad)", "#fbbf24", "var(--blue-glow)", "var(--ok)"][s];
+  document.querySelectorAll("#upBox .meter i").forEach((i, n) => i.style.background = n < s ? col : "");
+  $("strength").textContent = !p ? "En az 8 karakter; harf, rakam ve sembol karıştır."
+    : p.length < 8 ? "Çok kısa — en az 8 karakter." : ["", "Zayıf", "Fena değil", "İyi", "Güçlü"][s];
+};
+$("google").onclick = async () => {
+  $("signinErr").textContent = "";
+  try { await signInWithPopup(auth, new GoogleAuthProvider()); } catch (e) { $("signinErr").textContent = errText(e); }
+};
+$("emailForm").onsubmit = async (ev) => {
+  ev.preventDefault();
+  $("signinErr").textContent = "";
+  const email = $("email").value.trim(), pw = $("password").value;
+  if (creating) {
+    if (pw.length < 8) { $("signinErr").textContent = "Şifre en az 8 karakter olmalı."; return; }
+    if (pw !== $("password2").value) { $("signinErr").textContent = "Şifreler aynı değil."; return; }
+  }
+  $("emailBtn").disabled = true;
+  try {
+    if (creating) {
+      const c = await createUserWithEmailAndPassword(auth, email, pw);
+      await sendVerify(c.user).catch(() => {});
+    } else {
+      await signInWithEmailAndPassword(auth, email, pw);
+    }
+  } catch (e) { $("signinErr").textContent = errText(e); }
+  $("emailBtn").disabled = false;
+};
+
+// --- Şifremi unuttum ---
+$("forgot").onclick = () => {
+  $("fEmail").value = $("email").value.trim();
+  $("forgotForm").classList.remove("hide"); $("forgotSent").classList.add("hide"); $("fErr").textContent = "";
+  show("forgotCard"); $("fEmail").focus();
+};
+$("backFromForgot").onclick = () => { $("email").value = $("fEmail").value.trim() || $("email").value; show("signin"); };
+async function doReset(btn) {
+  const email = $("fEmail").value.trim();
+  $("fErr").textContent = "";
+  btn.disabled = true;
+  try {
+    await sendReset(email);
+    $("fSentTo").textContent = email;
+    $("forgotForm").classList.add("hide"); $("forgotSent").classList.remove("hide");
+    cooldown($("fResend"), 60);
+  } catch (e) { $("fErr").textContent = e.status === 429 ? "Çok fazla deneme; biraz sonra tekrar dene." : errText(e); btn.disabled = false; }
+}
+$("fForm").onsubmit = (ev) => { ev.preventDefault(); doReset($("fBtn")); };
+$("fResend").onclick = () => doReset($("fResend"));
+
+// --- Doğrulama ---
+$("verified").onclick = async () => {
+  $("verifyErr").textContent = "";
+  await auth.currentUser.reload();
+  if (!auth.currentUser.emailVerified) { $("verifyErr").textContent = "Henüz doğrulanmamış görünüyor. Bağlantıya tıkladığından emin ol."; return; }
+  await auth.currentUser.getIdToken(true);
+  proceed(auth.currentUser);
+};
+$("resend").onclick = async () => {
+  $("verifyErr").textContent = "";
+  try { await sendVerify(auth.currentUser); cooldown($("resend"), 60); }
+  catch (e) { $("verifyErr").textContent = e.status === 429 ? "Az önce gönderildi; bir dakika sonra tekrar dene." : errText(e); }
+};
+$("verifySwitch").onclick = () => signOut(auth);
+$("switch").onclick = () => signOut(auth);
+
+// --- Onay ---
+async function proceed(user) {
+  if (!user.emailVerified) {
+    $("verifyText").textContent = `${user.email} adresine bir doğrulama bağlantısı gönderdik.`;
+    show("verify");
+    return;
+  }
+  try {
+    session = await api("/login/api/session", { credit, id_token: await user.getIdToken() });
+  } catch (e) {
+    if (e.status === 410) return fatal("Bu giriş linkinin süresi dolmuş ya da kullanılmış. Uygulamadan yeniden giriş başlat.");
+    return fatal(e.message);
+  }
+  $("whoEmail").textContent = session.user.email;
+  $("deviceBox").classList.toggle("hide", isApp);
+  $("deviceName").textContent = session.device_name || "";
+
+  const inv = session.invites || [];
+  $("invitesBox").classList.toggle("hide", inv.length === 0);
+  $("invites").replaceChildren(...inv.map((n) => {
+    const row = document.createElement("label"); row.className = "invite";
+    const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = true; cb.value = n.id; cb.onchange = render;
+    const t = document.createElement("span"); t.textContent = `${n.name} ağına katıl (${n.role === "admin" ? "yönetici" : "üye"})`;
+    row.append(cb, t); return row;
+  }));
+  render();
+  show("approve");
+}
+
+function accepted() { return [...$("invites").querySelectorAll("input:checked")].map((c) => c.value); }
+
+function render() {
+  const nets = [...(session.networks || [])];
+  for (const id of accepted()) { const n = session.invites.find((x) => x.id === id); if (n) nets.push(n); }
+  const needNew = nets.length === 0; // hesap açılışı: ağın adı sorulur
+  $("newNetBox").classList.toggle("hide", !needNew);
+  $("pickBox").classList.toggle("hide", isApp || needNew || nets.length < 2);
+  const cur = $("netPick").value;
+  $("netPick").replaceChildren(...nets.map((n) => { const o = document.createElement("option"); o.value = n.id; o.textContent = n.name; return o; }));
+  if (nets.some((n) => n.id === cur)) $("netPick").value = cur;
+  $("approveBtn").textContent = isApp ? "Uygulamaya giriş yap" : "Cihazı ekle";
+}
+
+$("pairCode").oninput = () => {
+  const v = $("pairCode").value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+  $("pairCode").value = v.length > 3 ? v.slice(0, 3) + "-" + v.slice(3) : v;
+};
+$("approveBtn").onclick = async () => {
+  $("approveErr").textContent = "";
+  const code = $("pairCode").value.trim();
+  if (code.replace(/[-\s]/g, "").length !== 6) { $("approveErr").textContent = "Uygulamada görünen 6 karakterlik kodu yaz."; return; }
+  const body = { credit, id_token: await auth.currentUser.getIdToken(), accept: accepted(), code };
+  if (!$("newNetBox").classList.contains("hide")) {
+    body.new_network = $("newNet").value.trim();
+    if (!body.new_network) { $("approveErr").textContent = "Ağının adını yaz."; return; }
+  } else if (!isApp) {
+    body.network_id = $("netPick").value;
+  }
+  $("approveBtn").disabled = true;
+  try {
+    const r = await api("/login/api/approve", body);
+    $("doneTitle").textContent = isApp ? "Uygulamaya giriş yapıldı" : `Cihaz ${r.network} ağına eklendi`;
+    show("done");
+    signOut(auth);
+  } catch (e) {
+    $("approveErr").textContent = e.message;
+    $("approveBtn").disabled = false;
+  }
+};
+
+onAuthStateChanged(auth, (user) => {
+  if (session && !user) { session = null; }
+  if (!$("done").classList.contains("hide")) return;
+  if (user) proceed(user); else show("signin");
+});
+</script>
+</body>
+</html>

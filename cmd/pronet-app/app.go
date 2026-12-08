@@ -10,6 +10,8 @@ import (
 
 	"pronetworkmanager/internal/api"
 	"pronetworkmanager/internal/client"
+
+	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 // App, arayüze (JavaScript) açılan metotları taşır: window.go.main.App.<Metot>.
@@ -26,15 +28,21 @@ type App struct {
 	nm         *api.NetMap
 	lastErr    string
 	lastSeen   time.Time
+
+	loginCancel context.CancelFunc
+	loginURL    string
+	loginCode   string
 }
 
 func newApp() *App { return &App{statePath: client.DefaultStatePath()} }
 
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
-	if st, err := client.LoadState(a.statePath); err == nil && st.Token != "" {
+	if st, err := client.LoadState(a.statePath); err == nil {
 		a.st = st
-		go a.Connect() // kayıtlı cihaz: açılışta bağlan
+		if st.Token != "" {
+			go a.Connect() // kayıtlı cihaz: açılışta bağlan
+		}
 	}
 }
 
@@ -43,7 +51,10 @@ func (a *App) shutdown(context.Context) { a.Disconnect() }
 // Status, arayüzün gösterdiği her şeydir.
 type Status struct {
 	Registered bool       `json:"registered"`
-	Server     string     `json:"server"`
+	LoggedIn   bool       `json:"logged_in"`
+	LoggingIn  bool       `json:"logging_in"`
+	LoginCode  string     `json:"login_code"`
+	NetworkID  string     `json:"network_id"`
 	Name       string     `json:"name"`
 	Connected  bool       `json:"connected"`
 	Connecting bool       `json:"connecting"`
@@ -58,8 +69,10 @@ func (a *App) Status() Status {
 	defer a.mu.Unlock()
 	s := Status{Connecting: a.connecting, Error: a.lastErr, Peers: []api.Peer{}}
 	if a.st != nil {
-		s.Registered, s.Server, s.Name = a.st.Token != "", a.st.Server, a.st.Name
+		s.Registered, s.Name = a.st.Token != "", a.st.Name
+		s.LoggedIn, s.NetworkID = a.st.UserToken != "", a.st.NetworkID
 	}
+	s.LoggingIn, s.LoginCode = a.loginCancel != nil, a.loginCode
 	running := a.cancel != nil
 	if running && a.nm != nil {
 		s.Connected = time.Since(a.lastSeen) < 30*time.Second
@@ -75,25 +88,187 @@ func (a *App) Status() Status {
 	return s
 }
 
-// Join, bu cihazı auth key ile ağa kaydeder ve bağlanır.
-func (a *App) Join(server, authKey, name string) error {
-	server = strings.TrimRight(strings.TrimSpace(server), "/")
-	if server != "" && !strings.Contains(server, "://") {
-		server = "http://" + server
+// Login, tarayıcıda uygulama girişini açar ve arka planda bekler; durum Status'tan izlenir.
+func (a *App) Login() error {
+	a.mu.Lock()
+	if a.loginCancel != nil {
+		u := a.loginURL
+		a.mu.Unlock()
+		runtime.BrowserOpenURL(a.ctx, u)
+		return nil
 	}
-	if strings.TrimSpace(authKey) == "" {
-		return errors.New("auth key gerekli")
+	a.mu.Unlock()
+	st, _, err := client.Prepare(client.JoinOptions{StatePath: a.statePath})
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
+	opened := make(chan error, 1)
+	a.mu.Lock()
+	a.st, a.loginCancel, a.lastErr = st, cancel, ""
+	a.mu.Unlock()
+	go func() {
+		defer cancel()
+		err := client.LoginApp(ctx, st, a.statePath, func(u, code string) {
+			a.mu.Lock()
+			a.loginURL, a.loginCode = u, code
+			a.mu.Unlock()
+			runtime.BrowserOpenURL(a.ctx, u)
+			opened <- nil
+		})
+		a.mu.Lock()
+		a.loginCancel, a.loginURL, a.loginCode = nil, "", ""
+		if err != nil && !errors.Is(err, context.Canceled) {
+			a.lastErr = err.Error()
+		}
+		a.mu.Unlock()
+		opened <- err
+		if err == nil {
+			a.afterLogin()
+		}
+	}()
+	return <-opened
+}
+
+// CancelLogin, bekleyen girişi bırakır.
+func (a *App) CancelLogin() {
+	a.mu.Lock()
+	if a.loginCancel != nil {
+		a.loginCancel()
+	}
+	a.mu.Unlock()
+}
+
+// afterLogin: cihaz henüz bir ağda değilse ve kullanıcının tek ağı varsa ona katılır.
+func (a *App) afterLogin() {
+	me, err := a.Account()
+	if err != nil || len(me.Networks) != 1 {
+		return
+	}
+	a.mu.Lock()
+	has := a.st != nil && a.st.Token != ""
+	a.mu.Unlock()
+	if !has {
+		a.UseNetwork(me.Networks[0].ID)
+	}
+}
+
+func (a *App) user() (*client.State, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.st == nil || a.st.UserToken == "" {
+		return nil, errors.New("önce giriş yapın")
+	}
+	return a.st, nil
+}
+
+// Account, hesabı, ağları ve bekleyen davetleri döndürür.
+func (a *App) Account() (*api.Me, error) {
+	st, err := a.user()
+	if err != nil {
+		return nil, err
+	}
+	return client.Me(st)
+}
+
+// UseNetwork, bu cihazı seçilen ağa kaydeder ve bağlanır (başka ağdaysa oraya taşır).
+func (a *App) UseNetwork(netID string) error {
+	st, err := a.user()
+	if err != nil {
+		return err
 	}
 	a.Disconnect()
-	st, _, err := client.Prepare(client.JoinOptions{StatePath: a.statePath, Server: server,
-		AuthKey: strings.TrimSpace(authKey), Name: strings.TrimSpace(name)})
+	st, ep, err := client.Prepare(client.JoinOptions{StatePath: a.statePath})
 	if err != nil {
+		return err
+	}
+	res, err := client.RegisterDevice(st, netID, st.Device(ep))
+	if err != nil {
+		return err
+	}
+	st.Token, st.NetworkID = res.DeviceToken, netID
+	if err := st.Save(a.statePath); err != nil {
 		return err
 	}
 	a.mu.Lock()
 	a.st = st
 	a.mu.Unlock()
 	return a.Connect()
+}
+
+// CreateNetwork, yeni bir ağ açar (sahibi giriş yapan kullanıcı).
+func (a *App) CreateNetwork(name string) (*api.NetworkRef, error) {
+	st, err := a.user()
+	if err != nil {
+		return nil, err
+	}
+	return client.CreateNetwork(st, strings.TrimSpace(name))
+}
+
+// AcceptInvite, bekleyen bir daveti kabul eder.
+func (a *App) AcceptInvite(netID string) error {
+	st, err := a.user()
+	if err != nil {
+		return err
+	}
+	_, err = client.AcceptInvite(st, netID)
+	return err
+}
+
+// Network, bir ağın üyelerini, davetlerini ve cihazlarını döndürür.
+func (a *App) Network(netID string) (*api.NetworkDetail, error) {
+	st, err := a.user()
+	if err != nil {
+		return nil, err
+	}
+	return client.NetworkDetail(st, netID)
+}
+
+// Manage, ağda yönetim işlemi yapar. what: rename, invites, members, members/role,
+// devices, devices/rename. body, sunucunun beklediği JSON nesnesidir.
+func (a *App) Manage(netID, method, what string, body map[string]any) error {
+	st, err := a.user()
+	if err != nil {
+		return err
+	}
+	switch method + " " + what {
+	case "POST rename", "POST invites", "DELETE invites", "POST members/role", "DELETE members",
+		"POST devices/rename", "DELETE devices":
+	default:
+		return errors.New("geçersiz işlem")
+	}
+	err = client.Manage(st, netID, method, what, body)
+	a.mu.Lock()
+	if err == nil && a.kick != nil {
+		select {
+		case a.kick <- struct{}{}:
+		default:
+		}
+	}
+	a.mu.Unlock()
+	return err
+}
+
+// Logout, hesaptan çıkar ve bu cihazı ağdan çıkarır.
+func (a *App) Logout() error {
+	a.Disconnect()
+	a.mu.Lock()
+	st := a.st
+	a.mu.Unlock()
+	if st == nil {
+		return nil
+	}
+	if st.Token != "" {
+		client.DeviceLogout(st) // sunucuya ulaşılamasa da yerelde çıkılır
+	}
+	if st.UserToken != "" {
+		client.UserLogout(st)
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	st.Token, st.UserToken, st.NetworkID = "", "", ""
+	a.nm, a.lastErr = nil, ""
+	return st.Save(a.statePath)
 }
 
 // Connect, kayıtlı cihazla tüneli açar (zaten açıksa bir şey yapmaz).
@@ -178,17 +353,4 @@ func (a *App) SetBlock(block string) (string, error) {
 	}
 	a.mu.Unlock()
 	return p.Block.String(), nil
-}
-
-// Leave, bu cihazın kayıt bilgilerini siler (ağdan ayrılır); yeniden katılmak için auth key gerekir.
-func (a *App) Leave() error {
-	a.Disconnect()
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.st == nil {
-		return nil
-	}
-	a.st.Token = ""
-	a.nm, a.lastErr = nil, ""
-	return a.st.Save(a.statePath)
 }

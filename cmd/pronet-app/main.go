@@ -1,4 +1,4 @@
-// pronet-app: ProNetworkManager masaüstü uygulaması (Wails).
+// pronet-app: Pro Network Manager masaüstü uygulaması (Wails).
 // Bu cihazı ProNet'e bağlar/keser, durumu ve eşleri gösterir, bu cihazın bloğunu değiştirir.
 // Ağ mantığının tamamı internal/client'tadır; bu paket yalnızca pencere ve bağlamadır.
 package main
@@ -21,7 +21,7 @@ func main() {
 	}
 	app := newApp()
 	err := wails.Run(&options.App{
-		Title:            "ProNetworkManager",
+		Title:            "Pro Network Manager",
 		Width:            440,
 		Height:           700,
 		MinWidth:         380,

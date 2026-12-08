@@ -2,7 +2,9 @@ package client
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -17,7 +19,14 @@ import (
 
 var httpc = &http.Client{Timeout: 10 * time.Second}
 
+// pollc, long-poll istekleri içindir: süre bağlamla (context) sınırlanır.
+var pollc = &http.Client{}
+
 func call(method, server, path, token string, body, out any) error {
+	return callCtx(context.Background(), httpc, method, server, path, token, body, out)
+}
+
+func callCtx(ctx context.Context, hc *http.Client, method, server, path, token string, body, out any) error {
 	var rd *bytes.Reader
 	if body != nil {
 		b, _ := json.Marshal(body)
@@ -25,7 +34,7 @@ func call(method, server, path, token string, body, out any) error {
 	} else {
 		rd = bytes.NewReader(nil)
 	}
-	req, err := http.NewRequest(method, strings.TrimRight(server, "/")+path, rd)
+	req, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(server, "/")+path, rd)
 	if err != nil {
 		return err
 	}
@@ -33,7 +42,7 @@ func call(method, server, path, token string, body, out any) error {
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
-	resp, err := httpc.Do(req)
+	resp, err := hc.Do(req)
 	if err != nil {
 		return err
 	}
@@ -46,14 +55,95 @@ func call(method, server, path, token string, body, out any) error {
 	return json.NewDecoder(resp.Body).Decode(out)
 }
 
-func Register(server string, req api.RegisterRequest) (*api.RegisterResponse, error) {
-	var out api.RegisterResponse
-	return &out, call("POST", server, "/api/register", "", req, &out)
+// --- Giriş ---
+
+func LoginStart(server string, req api.LoginStartRequest) (*api.LoginStartResponse, error) {
+	var out api.LoginStartResponse
+	return &out, call("POST", server, "/api/login/start", "", req, &out)
+}
+
+// LoginWait, tarayıcıdaki giriş tamamlanana ya da süresi dolana kadar bekler.
+func LoginWait(ctx context.Context, server string, st *api.LoginStartResponse) (*api.LoginPollResponse, error) {
+	for {
+		var out api.LoginPollResponse
+		pctx, cancel := context.WithTimeout(ctx, api.LongPollTimeout+15*time.Second)
+		err := callCtx(pctx, pollc, "POST", server, "/api/login/poll", "", api.LoginPollRequest{URL: st.URL, Secret: st.Secret}, &out)
+		cancel()
+		switch {
+		case ctx.Err() != nil:
+			return nil, ctx.Err()
+		case err != nil:
+			select { // ağ hatası: kısa bekleyip yeniden dene
+			case <-time.After(3 * time.Second):
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+		case out.Status == "done":
+			return &out, nil
+		case out.Status == "expired":
+			return nil, ErrLoginExpired
+		}
+	}
+}
+
+var ErrLoginExpired = errors.New("giriş linkinin süresi doldu; yeniden deneyin")
+
+// --- Hesap (uygulama anahtarı) ---
+
+func Me(st *State) (*api.Me, error) {
+	var out api.Me
+	return &out, call("GET", st.Server, "/api/me", st.UserToken, nil, &out)
+}
+
+func RegisterDevice(st *State, netID string, dev api.DeviceInfo) (*api.DeviceRegisterResponse, error) {
+	var out api.DeviceRegisterResponse
+	return &out, call("POST", st.Server, "/api/device/register", st.UserToken, api.DeviceRegisterRequest{NetworkID: netID, Device: dev}, &out)
+}
+
+func CreateNetwork(st *State, name string) (*api.NetworkRef, error) {
+	var out api.NetworkRef
+	return &out, call("POST", st.Server, "/api/networks", st.UserToken, api.NameRequest{Name: name}, &out)
+}
+
+func AcceptInvite(st *State, netID string) (*api.Me, error) {
+	var out api.Me
+	return &out, call("POST", st.Server, "/api/invites/"+url.PathEscape(netID)+"/accept", st.UserToken, nil, &out)
+}
+
+func NetworkDetail(st *State, netID string) (*api.NetworkDetail, error) {
+	var out api.NetworkDetail
+	return &out, call("GET", st.Server, "/api/networks/"+url.PathEscape(netID), st.UserToken, nil, &out)
+}
+
+// Manage, bir ağda yönetim işlemi yapar (ör. "POST", "invites", api.InviteRequest{...}).
+func Manage(st *State, netID, method, what string, body any) error {
+	var out map[string]any
+	return call(method, st.Server, "/api/networks/"+url.PathEscape(netID)+"/"+what, st.UserToken, body, &out)
+}
+
+// UserLogout, uygulama oturumunu kapatır.
+func UserLogout(st *State) error {
+	var out map[string]any
+	return call("POST", st.Server, "/api/me/logout", st.UserToken, nil, &out)
+}
+
+// DeviceLogout, bu cihazı ağdan çıkarır.
+func DeviceLogout(st *State) error {
+	var out map[string]any
+	return call("POST", st.Server, "/api/logout", st.Token, nil, &out)
 }
 
 func FetchNetMap(st *State, req api.NetMapRequest) (*api.NetMap, error) {
 	var out api.NetMap
 	return &out, call("POST", st.Server, "/api/netmap", st.Token, req, &out)
+}
+
+// PollNetMap, long-poll ile netmap ister: sunucu ağda değişiklik olana kadar bekletir.
+func PollNetMap(ctx context.Context, st *State, req api.NetMapRequest) (*api.NetMap, error) {
+	ctx, cancel := context.WithTimeout(ctx, api.LongPollTimeout+15*time.Second)
+	defer cancel()
+	var out api.NetMap
+	return &out, callCtx(ctx, pollc, "POST", st.Server, "/api/netmap", st.Token, req, &out)
 }
 
 func SetIPBlock(st *State, block string) (*api.Peer, error) {

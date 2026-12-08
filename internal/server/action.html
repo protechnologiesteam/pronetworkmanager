@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Pro Network Manager — Hesap</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap');
+  :root{
+    --bg-0:#03060f; --blue-electric:#0057ff; --blue-glow:#3d8bff; --blue-soft:#9fc4ff;
+    --ink:#eaf1ff; --ink-dim:#7f93bd; --line:rgba(150,180,255,0.14); --card:rgba(10,18,40,0.72);
+    --bad:#ff6b7a; --ok:#4ade80; --warn:#fbbf24;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{min-height:100%;background:var(--bg-0);color:var(--ink);
+    font-family:'Space Grotesk',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;}
+  .bg-field{position:fixed;inset:0;z-index:-1;pointer-events:none;background:
+      radial-gradient(ellipse 800px 500px at 50% 0%, rgba(0,87,255,0.22), transparent 60%),
+      radial-gradient(ellipse 1000px 700px at 50% 100%, rgba(0,40,120,0.25), transparent 60%), var(--bg-0);}
+  .bg-grid{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:0.3;
+    background-image:linear-gradient(var(--line) 1px, transparent 1px),linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size:64px 64px;
+    mask-image:radial-gradient(ellipse 70% 55% at 50% 30%, black 10%, transparent 75%);
+    -webkit-mask-image:radial-gradient(ellipse 70% 55% at 50% 30%, black 10%, transparent 75%);}
+  body{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:6vh 5vw;}
+  .brand{font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:0.3em;text-transform:uppercase;color:var(--ink-dim);}
+  .card{margin-top:22px;width:100%;max-width:420px;background:var(--card);border:1px solid var(--line);
+    border-radius:20px;padding:30px 28px;backdrop-filter:blur(10px);box-shadow:0 30px 80px rgba(0,20,80,0.35);
+    animation:rise .35s ease both;}
+  @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .icon{width:58px;height:58px;border-radius:16px;display:grid;place-items:center;margin:0 auto 16px;
+    background:linear-gradient(135deg, rgba(0,87,255,0.25), rgba(61,139,255,0.1));border:1px solid rgba(120,175,255,0.3);}
+  .icon svg{width:28px;height:28px;stroke:var(--blue-soft);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+  .icon.ok{background:rgba(74,222,128,0.12);border-color:rgba(74,222,128,0.4);} .icon.ok svg{stroke:var(--ok);}
+  .icon.bad{background:rgba(255,107,122,0.12);border-color:rgba(255,107,122,0.4);} .icon.bad svg{stroke:var(--bad);}
+  h1{font-size:22px;font-weight:700;text-align:center;letter-spacing:-0.01em;}
+  .lead{margin-top:8px;color:var(--ink-dim);font-size:14px;line-height:1.6;text-align:center;}
+  .lead b{color:var(--ink);font-weight:600;word-break:break-all;}
+  label{display:block;font-size:12px;color:var(--ink-dim);margin:16px 0 6px;letter-spacing:0.02em;}
+  .field{position:relative;}
+  input{width:100%;padding:12px 44px 12px 14px;border-radius:12px;border:1px solid rgba(120,175,255,0.25);
+    background:rgba(0,10,30,0.6);color:var(--ink);font:inherit;font-size:14.5px;outline:none;transition:border-color .2s, box-shadow .2s;}
+  input:focus{border-color:var(--blue-glow);box-shadow:0 0 0 3px rgba(61,139,255,0.18);}
+  .eye{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:32px;height:32px;border:0;background:none;
+    cursor:pointer;display:grid;place-items:center;border-radius:8px;color:var(--ink-dim);}
+  .eye:hover{color:var(--ink);background:rgba(120,175,255,0.08);}
+  .eye svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;}
+  .meter{display:flex;gap:5px;margin-top:10px;}
+  .meter i{flex:1;height:4px;border-radius:4px;background:rgba(120,175,255,0.15);transition:background .25s;}
+  .hint{font-size:12px;color:var(--ink-dim);margin-top:6px;min-height:16px;}
+  .btn{display:block;width:100%;margin-top:22px;padding:13px 18px;border-radius:12px;border:0;cursor:pointer;text-align:center;
+    font:inherit;font-weight:700;font-size:14.5px;color:#fff;text-decoration:none;
+    background:linear-gradient(135deg, var(--blue-electric), var(--blue-glow));
+    box-shadow:0 10px 30px rgba(0,87,255,0.3);transition:transform .2s, filter .2s, opacity .2s;}
+  .btn:hover{transform:translateY(-1px);filter:brightness(1.08);}
+  .btn:disabled{opacity:.55;cursor:default;transform:none;}
+  .err{color:var(--bad);font-size:13px;margin-top:12px;line-height:1.5;text-align:center;min-height:1px;}
+  .spin{width:34px;height:34px;border-radius:50%;border:3px solid rgba(120,175,255,0.2);border-top-color:var(--blue-glow);
+    margin:10px auto;animation:sp 0.8s linear infinite;}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .hide{display:none !important;}
+  footer{margin-top:40px;font-size:11px;color:var(--ink-dim);letter-spacing:0.05em;}
+</style>
+</head>
+<body>
+  <div class="bg-field"></div>
+  <div class="bg-grid"></div>
+  <div class="brand">Pro Network Manager</div>
+
+  <!-- Yükleniyor -->
+  <div class="card" id="loading"><div class="spin"></div><p class="lead">Bağlantı kontrol ediliyor…</p></div>
+
+  <!-- Yeni şifre -->
+  <form class="card hide" id="reset" autocomplete="off">
+    <div class="icon"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.3"/></svg></div>
+    <h1>Yeni şifre belirle</h1>
+    <p class="lead"><b id="resetEmail"></b> hesabı için yeni bir şifre seç.</p>
+    <input type="email" id="resetUser" autocomplete="username" class="hide" readonly>
+    <label for="pw1">Yeni şifre</label>
+    <div class="field">
+      <input id="pw1" type="password" autocomplete="new-password" minlength="8" required>
+      <button type="button" class="eye" data-for="pw1" aria-label="Şifreyi göster"></button>
+    </div>
+    <div class="meter"><i></i><i></i><i></i><i></i></div>
+    <div class="hint" id="strength">En az 8 karakter; harf, rakam ve sembol karıştır.</div>
+    <label for="pw2">Yeni şifre (tekrar)</label>
+    <div class="field">
+      <input id="pw2" type="password" autocomplete="new-password" required>
+      <button type="button" class="eye" data-for="pw2" aria-label="Şifreyi göster"></button>
+    </div>
+    <button class="btn" id="resetBtn" type="submit">Şifreyi değiştir</button>
+    <div class="err" id="resetErr"></div>
+  </form>
+
+  <!-- Başarılı -->
+  <div class="card hide" id="ok">
+    <div class="icon ok"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+    <h1 id="okTitle"></h1>
+    <p class="lead" id="okText"></p>
+  </div>
+
+  <!-- Hata -->
+  <div class="card hide" id="bad">
+    <div class="icon bad"><svg viewBox="0 0 24 24"><path d="M12 8v5M12 16.5v.5"/><circle cx="12" cy="12" r="9"/></svg></div>
+    <h1>Bağlantı geçersiz</h1>
+    <p class="lead" id="badText">Bu bağlantının süresi dolmuş ya da daha önce kullanılmış. Uygulamadan giriş sayfasını açıp yeniden iste.</p>
+  </div>
+
+  <footer>© 2026 Pro Technologies</footer>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, verifyPasswordResetCode, confirmPasswordReset, applyActionCode, checkActionCode }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+const auth = getAuth(initializeApp({
+  apiKey: "AIzaSyDR2l7a-ctLiPejxTsiAHAqrgkohD1bYzE",
+  authDomain: "proconnect-by-protech.firebaseapp.com",
+  projectId: "proconnect-by-protech",
+  appId: "1:925267506927:web:8ffdebaf34fac79b5f8d1a",
+}));
+auth.languageCode = "tr";
+
+const $ = (id) => document.getElementById(id);
+const q = new URLSearchParams(location.search);
+const mode = q.get("mode"), code = q.get("oobCode");
+history.replaceState(null, "", location.pathname); // tek kullanımlık kod adres çubuğunda kalmasın
+
+const show = (id) => { for (const c of ["loading", "reset", "ok", "bad"]) $(c).classList.toggle("hide", c !== id); };
+const ok = (t, d) => { $("okTitle").textContent = t; $("okText").textContent = d; show("ok"); };
+const bad = (d) => { if (d) $("badText").textContent = d; show("bad"); };
+
+const EYE = '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF = '<svg viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a10 10 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+for (const b of document.querySelectorAll(".eye")) {
+  b.innerHTML = EYE;
+  b.onclick = () => { const i = $(b.dataset.for); const s = i.type === "password"; i.type = s ? "text" : "password"; b.innerHTML = s ? EYE_OFF : EYE; };
+}
+
+function score(p) {
+  let s = 0;
+  if (p.length >= 8) s++;
+  if (p.length >= 12) s++;
+  if (/[a-zçğıöşü]/.test(p) && /[A-ZÇĞİÖŞÜ]/.test(p)) s++;
+  if (/\d/.test(p) && /[^\w\s]/.test(p)) s++;
+  return p.length < 8 ? Math.min(s, 1) : Math.max(s, 1);
+}
+$("pw1").oninput = () => {
+  const p = $("pw1").value, s = p ? score(p) : 0;
+  const col = ["", "var(--bad)", "var(--warn)", "var(--blue-glow)", "var(--ok)"][s];
+  document.querySelectorAll(".meter i").forEach((i, n) => i.style.background = n < s ? col : "");
+  $("strength").textContent = !p ? "En az 8 karakter; harf, rakam ve sembol karıştır."
+    : p.length < 8 ? "Çok kısa — en az 8 karakter." : ["", "Zayıf", "Fena değil", "İyi", "Güçlü"][s];
+};
+
+const errText = (e) => ({
+  "auth/expired-action-code": "Bağlantının süresi dolmuş. Yeniden sıfırlama iste.",
+  "auth/invalid-action-code": "Bu bağlantı geçersiz ya da daha önce kullanılmış.",
+  "auth/weak-password": "Bu şifre çok zayıf; daha uzun ve karışık bir şifre seç.",
+  "auth/user-disabled": "Bu hesap devre dışı.",
+  "auth/network-request-failed": "Bağlantı hatası; tekrar dene.",
+}[e && e.code] || "Bir şeyler ters gitti; tekrar dene.");
+
+$("reset").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const p1 = $("pw1").value, p2 = $("pw2").value;
+  $("resetErr").textContent = "";
+  if (p1.length < 8) { $("resetErr").textContent = "Şifre en az 8 karakter olmalı."; return; }
+  if (p1 !== p2) { $("resetErr").textContent = "Şifreler aynı değil."; return; }
+  $("resetBtn").disabled = true;
+  try {
+    await confirmPasswordReset(auth, code, p1);
+    ok("Şifren değişti", "Artık yeni şifrenle giriş yapabilirsin. Bu sekmeyi kapatıp uygulamadan devam et.");
+  } catch (e) { $("resetErr").textContent = errText(e); $("resetBtn").disabled = false; }
+};
+
+try {
+  if (!code) throw {};
+  if (mode === "resetPassword") {
+    const email = await verifyPasswordResetCode(auth, code);
+    $("resetEmail").textContent = email; $("resetUser").value = email;
+    show("reset"); $("pw1").focus();
+  } else if (mode === "verifyEmail") {
+    await applyActionCode(auth, code);
+    ok("E-postan doğrulandı", "Teşekkürler! Giriş sayfasına dönüp “Doğruladım, devam et” düğmesine basabilirsin.");
+  } else if (mode === "recoverEmail") {
+    const info = await checkActionCode(auth, code);
+    await applyActionCode(auth, code);
+    ok("E-posta adresin geri alındı", `Hesabının e-postası yeniden ${info.data.email} oldu. Güvenliğin için şifreni de değiştirmeni öneririz.`);
+  } else {
+    bad();
+  }
+} catch (e) { bad(e && e.code ? errText(e) : undefined); }
+</script>
+</body>
+</html>

@@ -1,16 +1,20 @@
-// Package server, ProNet koordinasyon sunucusudur: cihaz kaydı, numara ve
-// görünüm bloğu dağıtımı, anahtar/uç nokta (netmap) dağıtımı. Trafik buradan geçmez.
+// Package server, Pro Network Manager koordinasyon sunucusudur: hesaplar ve ağlar,
+// cihaz kaydı, numara ve görünüm bloğu dağıtımı, anahtar/uç nokta (netmap) dağıtımı
+// ve gerektiğinde relay. Doğrudan bağlanabilen cihazların trafiği buradan geçmez.
 package server
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"os"
 	"sort"
 	"strings"
@@ -24,55 +28,122 @@ import (
 type node struct {
 	Name          string         `json:"name"`
 	PublicKey     string         `json:"public_key"`
-	Index         int            `json:"index"`
+	Network       string         `json:"network"` // ağ kimliği
+	Owner         string         `json:"owner"`   // sahibinin kullanıcı kimliği
+	Index         int            `json:"index"`   // ağ içinde 1..254
 	Block         netip.Prefix   `json:"block"`
 	BlockManual   bool           `json:"block_manual"` // setipblock ile elle seçildi
 	Endpoint      string         `json:"endpoint"`
-	Token         string         `json:"token"`
+	Endpoints     []string       `json:"endpoints,omitempty"`
+	TokenHash     string         `json:"token_hash"`      // cihaz anahtarının SHA-256'sı
+	Token         string         `json:"token,omitempty"` // eski biçim; açılışta hash'e çevrilir
 	LocalPrefixes []netip.Prefix `json:"local_prefixes,omitempty"`
 	Created       time.Time      `json:"created"`
 	LastSeen      time.Time      `json:"last_seen"`
 }
 
-type state struct {
-	AuthKey  string           `json:"auth_key"`
-	AdminKey string           `json:"admin_key"`
-	Nodes    map[string]*node `json:"nodes"` // public key -> node
+type user struct {
+	ID      string    `json:"id"` // Firebase uid
+	Email   string    `json:"email"`
+	Name    string    `json:"name"`
+	Created time.Time `json:"created"`
 }
+
+type network struct {
+	ID      string             `json:"id"`
+	Name    string             `json:"name"`
+	Owner   string             `json:"owner"`
+	Created time.Time          `json:"created"`
+	Members map[string]string  `json:"members"` // kullanıcı kimliği -> rol
+	Invites map[string]*invite `json:"invites"` // e-posta -> davet
+}
+
+type invite struct {
+	Role    string    `json:"role"`
+	By      string    `json:"by"` // davet edenin kullanıcı kimliği
+	Expires time.Time `json:"expires"`
+}
+
+type state struct {
+	Users      map[string]*user    `json:"users"`
+	Networks   map[string]*network `json:"networks"`
+	Nodes      map[string]*node    `json:"nodes"`       // public key -> node
+	UserTokens map[string]string   `json:"user_tokens"` // uygulama anahtarının SHA-256'sı -> kullanıcı
+	// Eski sürümden kalanlar (okunur, sonra silinir).
+	AuthKey  string `json:"auth_key,omitempty"`
+	AdminKey string `json:"admin_key,omitempty"`
+}
+
+// Options, sunucunun ayarlarıdır.
+type Options struct {
+	Exclude  []netip.Prefix // hiçbir cihazın varsayılan bloğu olmayacak bloklar
+	Owner    string         // bu e-postayla ilk giriş yapan, hesapsız eski cihazların ağının (ProNet) sahibi olur
+	WebURL   string         // giriş sayfalarının adresi, ör. https://pnm.protechnologies.com.tr
+	Verifier TokenVerifier  // Firebase ID token doğrulayıcı
+	Mail     MailConfig     // boşsa e-postaları Firebase kendisi gönderir, davet e-postası gitmez
+}
+
+const (
+	inviteTTL     = 7 * 24 * time.Hour
+	legacyNetName = "ProNet"
+)
 
 type Server struct {
-	mu      sync.Mutex
-	path    string
-	st      state
-	blocks  []netip.Prefix
-	exclude []netip.Prefix // --exclude: hiçbir cihazın varsayılanı olmayacak bloklar
+	mu       sync.Mutex
+	path     string
+	st       state
+	opt      Options
+	webHost  string
+	blocks   []netip.Prefix
+	relay    relayHub
+	version  uint64        // ağ görünümü sürümü; her değişiklikte artar
+	changed  chan struct{} // sürüm artınca kapatılır (long-poll uyandırma)
+	logins   map[string]*login
+	limiter  *rateLimiter
+	mail     *mailer
+	mailGate mailGate
 }
 
-func New(path, authKey string, exclude []netip.Prefix) (*Server, error) {
-	s := &Server{path: path, blocks: ipam.DefaultBlocks(), exclude: exclude}
-	s.st.Nodes = map[string]*node{}
+func New(path string, opt Options) (*Server, error) {
+	opt.WebURL = strings.TrimRight(opt.WebURL, "/")
+	s := &Server{path: path, opt: opt, blocks: ipam.DefaultBlocks(), logins: map[string]*login{}, limiter: newRateLimiter()}
+	m, err := newMailer(opt.Mail, opt.WebURL)
+	if err != nil {
+		return nil, err
+	}
+	s.mail = m
+	if u, err := url.Parse(opt.WebURL); err == nil {
+		s.webHost = strings.ToLower(u.Hostname())
+	}
 	if b, err := os.ReadFile(path); err == nil {
 		if err := json.Unmarshal(b, &s.st); err != nil {
 			return nil, fmt.Errorf("durum dosyası okunamadı: %w", err)
 		}
-		if s.st.Nodes == nil {
-			s.st.Nodes = map[string]*node{}
-		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
-	if authKey != "" {
-		s.st.AuthKey = authKey
+	if s.st.Nodes == nil {
+		s.st.Nodes = map[string]*node{}
 	}
-	if s.st.AuthKey == "" {
-		s.st.AuthKey = "pnk-" + randHex(16)
+	if s.st.Users == nil {
+		s.st.Users = map[string]*user{}
 	}
-	if s.st.AdminKey == "" {
-		s.st.AdminKey = "pna-" + randHex(16)
+	if s.st.Networks == nil {
+		s.st.Networks = map[string]*network{}
 	}
-	for _, n := range s.st.Nodes { // eski biçimden kalan kayıtlar: numara ve blok ver
+	if s.st.UserTokens == nil {
+		s.st.UserTokens = map[string]string{}
+	}
+	if s.st.AuthKey != "" || s.st.AdminKey != "" {
+		log.Printf("eski auth key ve yönetici anahtarı kaldırıldı (artık hesapla giriş yapılıyor)")
+		s.st.AuthKey, s.st.AdminKey = "", ""
+	}
+	for _, n := range s.st.Nodes {
+		if n.Token != "" { // eski biçim: anahtarı yalnızca hash olarak sakla
+			n.TokenHash, n.Token = hashToken(n.Token), ""
+		}
 		if n.Index == 0 {
-			idx, err := ipam.FreeIndex(s.usedIndexesLocked())
+			idx, err := ipam.FreeIndex(s.usedIndexesLocked(n.Network))
 			if err != nil {
 				return nil, err
 			}
@@ -81,71 +152,124 @@ func New(path, authKey string, exclude []netip.Prefix) (*Server, error) {
 		}
 		s.fixNodeLocked(n)
 	}
+	if c := s.legacyNodesLocked(); c > 0 {
+		if opt.Owner != "" {
+			log.Printf("hesapsız %d cihaz var; %s ile ilk giriş yapan kişinin %q ağına bağlanacak", c, opt.Owner, legacyNetName)
+		} else {
+			log.Printf("UYARI: hesapsız %d cihaz var; sahiplenmek için sunucuyu --owner <e-posta> ile başlatın", c)
+		}
+	}
+	if opt.Verifier == nil {
+		log.Printf("UYARI: Firebase doğrulayıcı yok; giriş yapılamaz")
+	}
 	return s, s.save()
 }
 
-func (s *Server) AuthKey() string  { return s.st.AuthKey }
-func (s *Server) AdminKey() string { return s.st.AdminKey }
-
+// Handler: giriş sayfalarının adresine (WebURL) gelen istekler giriş sayfalarına,
+// diğerleri API'ye gider. İkisinde de bilinmeyen her yol Pro Technologies 404 sayfasıdır.
 func (s *Server) Handler() http.Handler {
-	m := http.NewServeMux()
-	m.HandleFunc("POST /api/register", s.handleRegister)
-	m.HandleFunc("POST /api/netmap", s.auth(s.handleNetMap))
-	m.HandleFunc("POST /api/setipblock", s.auth(s.handleSetIPBlock))
-	s.adminRoutes(m)
-	m.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("ok")) })
-	return m
-}
+	apiMux := http.NewServeMux()
+	apiMux.HandleFunc("POST /api/login/start", s.handleLoginStart)
+	apiMux.HandleFunc("POST /api/login/poll", s.handleLoginPoll)
+	apiMux.HandleFunc("POST /api/netmap", s.auth(s.handleNetMap))
+	apiMux.HandleFunc("POST /api/setipblock", s.auth(s.handleSetIPBlock))
+	apiMux.HandleFunc("POST /api/logout", s.auth(s.handleDeviceLogout))
+	apiMux.HandleFunc("GET /api/relay", s.auth(s.handleRelay))
+	s.accountRoutes(apiMux)
+	apiMux.HandleFunc("/", notFound)
 
-func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
-	var req api.RegisterRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeErr(w, 400, "geçersiz istek")
-		return
-	}
-	if req.AuthKey != s.st.AuthKey {
-		writeErr(w, 401, "geçersiz auth key")
-		return
-	}
-	if len(req.PublicKey) != 44 || req.Name == "" {
-		writeErr(w, 400, "name ve public_key gerekli")
-		return
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	n, ok := s.st.Nodes[req.PublicKey]
-	if !ok {
-		idx, err := ipam.FreeIndex(s.usedIndexesLocked())
-		if err != nil {
-			writeErr(w, 503, err.Error())
+	webMux := http.NewServeMux()
+	s.webRoutes(webMux)
+	webMux.HandleFunc("/", notFound)
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host := strings.ToLower(r.Host)
+		if h, _, err := net.SplitHostPort(host); err == nil {
+			host = h
+		}
+		if s.webHost != "" && host == s.webHost {
+			webMux.ServeHTTP(w, r)
 			return
 		}
-		n = &node{PublicKey: req.PublicKey, Index: idx, Token: "pnt-" + randHex(24), Created: time.Now()}
-		s.st.Nodes[req.PublicKey] = n
+		apiMux.ServeHTTP(w, r)
+	})
+}
+
+// addNodeLocked, bir cihazı (yoksa oluşturup) ağa ve sahibine bağlar, yeni cihaz anahtarı verir.
+func (s *Server) addNodeLocked(netID, owner string, d *api.DeviceInfo) (*node, string, error) {
+	if len(d.PublicKey) != 44 {
+		return nil, "", errors.New("geçersiz public key")
 	}
-	n.Name = req.Name
-	n.Endpoint = req.Endpoint
-	n.LocalPrefixes = req.LocalPrefixes
+	name := cleanName(d.Name)
+	if name == "" {
+		name = "cihaz"
+	}
+	n, ok := s.st.Nodes[d.PublicKey]
+	if ok && n.Owner != owner {
+		// Başkasının cihazı: yalnızca aynı ağın yöneticisi yeniden kaydedebilir; başka
+		// ağdaki bir cihaz kimse tarafından kendi ağına çekilemez.
+		nw := s.st.Networks[netID]
+		if n.Network != netID || nw == nil || roleRank(nw.Members[owner]) < roleRank(api.RoleAdmin) {
+			return nil, "", errors.New("bu cihaz başka bir kullanıcıya ait")
+		}
+	}
+	if ok && n.Network != netID { // başka ağdaydı: o ağdan çıkıp bu ağa yeni numarayla katılır
+		delete(s.st.Nodes, d.PublicKey)
+		ok = false
+	}
+	if !ok {
+		idx, err := ipam.FreeIndex(s.usedIndexesLocked(netID))
+		if err != nil {
+			return nil, "", err
+		}
+		n = &node{PublicKey: d.PublicKey, Network: netID, Index: idx, Created: time.Now()}
+		s.st.Nodes[d.PublicKey] = n
+	}
+	tok := "pnt-" + randHex(24)
+	n.Owner, n.Name, n.TokenHash = owner, name, hashToken(tok)
+	if _, err := netip.ParseAddrPort(d.Endpoint); err == nil {
+		n.Endpoint = d.Endpoint
+	}
+	n.LocalPrefixes = d.LocalPrefixes
 	n.LastSeen = time.Now()
 	s.fixNodeLocked(n)
-	if !ok {
-		log.Printf("yeni cihaz: %s, numara %d, blok %s", n.Name, n.Index, n.Block)
+	log.Printf("cihaz eklendi: %s -> %s, numara %d, blok %s", n.Name, s.netName(netID), n.Index, n.Block)
+	return n, tok, s.save()
+}
+
+func (s *Server) netName(id string) string {
+	if nw := s.st.Networks[id]; nw != nil {
+		return nw.Name
 	}
-	if err := s.save(); err != nil {
-		writeErr(w, 500, err.Error())
-		return
-	}
-	writeJSON(w, api.RegisterResponse{Network: api.NetworkName, Token: n.Token, Self: viewOf(n, n)})
+	return legacyNetName
 }
 
 func (s *Server) handleNetMap(w http.ResponseWriter, r *http.Request, n *node) {
 	var req api.NetMapRequest
-	json.NewDecoder(r.Body).Decode(&req) // gövde boş olabilir (ör. `pronet status`)
+	json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&req) // gövde boş olabilir (ör. `pronet status`)
+	if len(req.LocalPrefixes) > 32 {
+		req.LocalPrefixes = req.LocalPrefixes[:32]
+	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
+	if time.Since(n.LastSeen) >= api.OnlineAfter {
+		s.bumpLocked() // cihaz yeniden çevrimiçi: eşler hemen öğrensin
+	}
 	n.LastSeen = time.Now()
-	if _, err := netip.ParseAddrPort(req.Endpoint); err == nil {
+	if _, err := netip.ParseAddrPort(req.Endpoint); err == nil && req.Endpoint != n.Endpoint {
 		n.Endpoint = req.Endpoint
+		s.bumpLocked()
+	}
+	if len(req.Endpoints) > 0 {
+		var eps []string
+		for _, e := range req.Endpoints {
+			if _, err := netip.ParseAddrPort(e); err == nil && len(eps) < 8 {
+				eps = append(eps, e)
+			}
+		}
+		if strings.Join(eps, ",") != strings.Join(n.Endpoints, ",") {
+			n.Endpoints = eps
+			s.bumpLocked()
+		}
 	}
 	if req.LocalPrefixes != nil && !samePrefixes(n.LocalPrefixes, req.LocalPrefixes) {
 		n.LocalPrefixes = req.LocalPrefixes
@@ -153,19 +277,48 @@ func (s *Server) handleNetMap(w http.ResponseWriter, r *http.Request, n *node) {
 			s.save()
 		}
 	}
-	nm := api.NetMap{Network: api.NetworkName, Self: viewOf(n, n), Peers: []api.Peer{}}
+	// Long-poll: istemcinin bildiği sürüm güncelse bir değişiklik olana (ya da süre dolana) kadar bekle.
+	if req.Wait && req.Version == s.version {
+		ch := s.changed
+		s.mu.Unlock()
+		t := time.NewTimer(api.LongPollTimeout)
+		select {
+		case <-ch:
+		case <-t.C:
+		case <-r.Context().Done():
+		}
+		t.Stop()
+		s.mu.Lock()
+		if s.st.Nodes[n.PublicKey] != n { // beklerken ağdan çıkarıldı
+			s.mu.Unlock()
+			writeErr(w, 401, "yetkisiz")
+			return
+		}
+		n.LastSeen = time.Now()
+	}
+	nm := api.NetMap{Network: s.netName(n.Network), NetworkID: n.Network, Version: s.version, Self: viewOf(n, n), Peers: []api.Peer{}}
 	for _, o := range s.st.Nodes {
-		if o != n {
+		if o != n && o.Network == n.Network { // yalnızca aynı ağ
 			nm.Peers = append(nm.Peers, viewOf(n, o))
 		}
 	}
+	s.mu.Unlock()
 	sort.Slice(nm.Peers, func(i, j int) bool { return nm.Peers[i].Index < nm.Peers[j].Index })
 	writeJSON(w, nm)
 }
 
+// bumpLocked, ağ değiştiğinde sürümü artırır ve bekleyen long-poll isteklerini uyandırır.
+func (s *Server) bumpLocked() {
+	s.version++
+	if s.changed != nil {
+		close(s.changed)
+	}
+	s.changed = make(chan struct{})
+}
+
 func (s *Server) handleSetIPBlock(w http.ResponseWriter, r *http.Request, n *node) {
 	var req api.SetIPBlockRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&req); err != nil {
 		writeErr(w, 400, "geçersiz istek")
 		return
 	}
@@ -176,6 +329,19 @@ func (s *Server) handleSetIPBlock(w http.ResponseWriter, r *http.Request, n *nod
 		return
 	}
 	writeJSON(w, viewOf(n, n))
+}
+
+// handleDeviceLogout: cihaz kendini ağdan çıkarır (çıkış yap).
+func (s *Server) handleDeviceLogout(w http.ResponseWriter, _ *http.Request, n *node) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.st.Nodes, n.PublicKey)
+	log.Printf("%s (numara %d) çıkış yaptı", n.Name, n.Index)
+	if err := s.save(); err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": true})
 }
 
 // setBlockLocked, cihazın görünüm bloğunu değiştirir. Blok yalnızca bu cihazı etkiler.
@@ -202,7 +368,7 @@ func (s *Server) setBlockLocked(n *node, raw string) error {
 // fixNodeLocked, bloğu olmayan ya da bloğu kendi yerel ağıyla çakışan cihaza
 // varsayılan sıradaki ilk uygun bloğu verir. Değişiklik olduysa true döner.
 func (s *Server) fixNodeLocked(n *node) bool {
-	ex := append(append([]netip.Prefix{}, s.exclude...), n.LocalPrefixes...)
+	ex := append(append([]netip.Prefix{}, s.opt.Exclude...), n.LocalPrefixes...)
 	if n.Block.IsValid() && !ipam.OverlapsAny(n.Block, n.LocalPrefixes) {
 		return false
 	}
@@ -218,18 +384,22 @@ func (s *Server) fixNodeLocked(n *node) bool {
 	return true
 }
 
+// auth: cihaz anahtarı (Bearer pnt-…) ile kimlik doğrulama.
 func (s *Server) auth(h func(http.ResponseWriter, *http.Request, *node)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		tok := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-		s.mu.Lock()
 		var found *node
-		for _, n := range s.st.Nodes {
-			if tok != "" && n.Token == tok {
-				found = n
-				break
+		if strings.HasPrefix(tok, "pnt-") {
+			hash := hashToken(tok)
+			s.mu.Lock()
+			for _, n := range s.st.Nodes {
+				if n.TokenHash == hash {
+					found = n
+					break
+				}
 			}
+			s.mu.Unlock()
 		}
-		s.mu.Unlock()
 		if found == nil {
 			writeErr(w, 401, "yetkisiz")
 			return
@@ -238,12 +408,24 @@ func (s *Server) auth(h func(http.ResponseWriter, *http.Request, *node)) http.Ha
 	}
 }
 
-func (s *Server) usedIndexesLocked() map[int]bool {
-	u := make(map[int]bool, len(s.st.Nodes))
+func (s *Server) usedIndexesLocked(netID string) map[int]bool {
+	u := map[int]bool{}
 	for _, n := range s.st.Nodes {
-		u[n.Index] = true
+		if n.Network == netID {
+			u[n.Index] = true
+		}
 	}
 	return u
+}
+
+func (s *Server) legacyNodesLocked() int {
+	c := 0
+	for _, n := range s.st.Nodes {
+		if s.st.Networks[n.Network] == nil {
+			c++
+		}
+	}
+	return c
 }
 
 func samePrefixes(a, b []netip.Prefix) bool {
@@ -259,6 +441,7 @@ func samePrefixes(a, b []netip.Prefix) bool {
 }
 
 func (s *Server) save() error {
+	s.bumpLocked() // kalıcı her değişiklik ağ görünümünü de değiştirir
 	b, err := json.MarshalIndent(s.st, "", "  ")
 	if err != nil {
 		return err
@@ -273,8 +456,27 @@ func (s *Server) save() error {
 // viewOf, o cihazını viewer cihazının bloğundan görüldüğü haliyle döndürür.
 func viewOf(viewer, o *node) api.Peer {
 	return api.Peer{Name: o.Name, PublicKey: o.PublicKey, Index: o.Index, Block: o.Block,
-		IP: ipam.Addr(viewer.Block, o.Index), Endpoint: o.Endpoint,
+		IP: ipam.Addr(viewer.Block, o.Index), Endpoint: o.Endpoint, Endpoints: o.Endpoints,
 		LastSeen: o.LastSeen, Online: time.Since(o.LastSeen) < api.OnlineAfter}
+}
+
+func hashToken(t string) string {
+	h := sha256.Sum256([]byte(t))
+	return hex.EncodeToString(h[:])
+}
+
+// cleanName, kullanıcıdan gelen adı kırpar ve kontrol karakterlerini atar.
+func cleanName(s string) string {
+	s = strings.TrimSpace(strings.Map(func(r rune) rune {
+		if r < 32 || r == 127 {
+			return -1
+		}
+		return r
+	}, s))
+	if r := []rune(s); len(r) > 48 {
+		s = string(r[:48])
+	}
+	return s
 }
 
 func randHex(n int) string {

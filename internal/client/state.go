@@ -11,7 +11,9 @@ type State struct {
 	Server     string `json:"server"`
 	Name       string `json:"name"`
 	PrivateKey string `json:"private_key"`
-	Token      string `json:"token"`
+	Token      string `json:"token"`                // cihaz anahtarı (pnt-…)
+	UserToken  string `json:"user_token,omitempty"` // uygulama oturumu (pnu-…); yalnızca masaüstü uygulaması
+	NetworkID  string `json:"network_id,omitempty"` // cihazın bağlı olduğu ağ
 	ListenPort int    `json:"listen_port"`
 }
 

@@ -1,4 +1,4 @@
-// pronet: ProNetworkManager komut satırı istemcisi.
+// pronet: Pro Network Manager komut satırı istemcisi.
 package main
 
 import (
@@ -17,13 +17,14 @@ import (
 	"pronetworkmanager/internal/client"
 )
 
-const usage = `ProNetworkManager - ProNet istemcisi
+const usage = `Pro Network Manager - ProNet istemcisi
 
 Kullanım:
-  pronet up [--server URL --authkey KEY --name AD --port 41700 --endpoint IP:PORT]
+  pronet up [--name AD --port 41700 --endpoint IP:PORT]
   pronet status
   pronet ip
   pronet setipblock <blok>      bu cihazın ağı göreceği blok: 10.10.3.*, 192.168.4.0/24 veya auto
+  pronet logout                 bu cihazı ağdan çıkarır (yeniden eklemek için: pronet up)
 
 Ortak bayrak: --state DOSYA (varsayılan: %s)
 `
@@ -45,6 +46,8 @@ func main() {
 		err = cmdIP(args)
 	case "setipblock":
 		err = cmdSetIPBlock(args)
+	case "logout":
+		err = cmdLogout(args)
 	default:
 		fmt.Fprintf(os.Stderr, usage, client.DefaultStatePath())
 		os.Exit(2)
@@ -62,28 +65,37 @@ func loadState(fs *flag.FlagSet, args []string) (*client.State, []string, error)
 	}
 	st, err := client.LoadState(*path)
 	if err != nil {
-		return nil, nil, errors.New("bu cihaz henüz ProNet'e katılmamış; önce `pronet up` çalıştırın")
+		return nil, nil, errors.New("bu cihaz henüz bir ağa eklenmemiş; önce `pronet up` çalıştırın")
 	}
+	st.Server = client.DefaultServer
 	return st, fs.Args(), nil
 }
 
 func cmdUp(args []string) error {
 	fs := flag.NewFlagSet("up", flag.ExitOnError)
 	path := fs.String("state", client.DefaultStatePath(), "durum dosyası")
-	server := fs.String("server", "", "koordinasyon sunucusu, ör. http://192.168.1.150:8470")
-	authKey := fs.String("authkey", "", "ağa katılma anahtarı (ilk katılımda gerekli)")
 	name := fs.String("name", "", "cihaz adı (varsayılan: bilgisayar adı)")
 	port := fs.Int("port", 41700, "WireGuard UDP portu")
 	endpoint := fs.String("endpoint", "", "diğer cihazların bu cihaza ulaşacağı IP:PORT (varsayılan: otomatik)")
 	fs.Parse(args)
 
-	st, ep, err := client.Prepare(client.JoinOptions{StatePath: *path, Server: *server, AuthKey: *authKey,
+	st, ep, err := client.Prepare(client.JoinOptions{StatePath: *path,
 		Name: *name, Port: *port, Endpoint: *endpoint})
 	if err != nil {
 		return err
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if st.Token == "" {
+		err := client.LoginDevice(ctx, st, *path, ep, func(u, code string) {
+			fmt.Println("Bu cihazı ağa eklemek için tarayıcıda açıp giriş yapın:")
+			fmt.Println("  " + u)
+			fmt.Println("Sayfa sorduğunda bu kodu yazın:  " + code)
+		})
+		if err != nil {
+			return err
+		}
+	}
 	return client.Up(ctx, st, ep, nil)
 }
 
@@ -96,8 +108,8 @@ func cmdStatus(args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("Ağ: %s   Sunucu: %s\nBu cihazın bloğu: %s (diğer cihazlar bu cihaza kendi bloklarında .%d ile ulaşır)\n\n",
-		nm.Network, st.Server, nm.Self.Block, nm.Self.Index)
+	fmt.Printf("Ağ: %s\nBu cihazın bloğu: %s (diğer cihazlar bu cihaza kendi bloklarında .%d ile ulaşır)\n\n",
+		nm.Network, nm.Self.Block, nm.Self.Index)
 	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(w, "BU CİHAZDAN ADRES\tNO\tAD\tKENDİ BLOĞU\tDURUM\tUÇ NOKTA\tSON GÖRÜLME")
 	row := func(p api.Peer, self bool) {
@@ -144,7 +156,7 @@ func cmdSetIPBlock(args []string) error {
 		return err
 	}
 	fmt.Printf("Bu cihazın bloğu artık %s; bu cihaz kendini %s olarak görür, diğerlerini aynı blokta kendi numaralarıyla.\n"+
-		"Diğer cihazlar etkilenmez. Çalışan `pronet up` en geç %s içinde uygular.\n", p.Block, p.IP, client.PollInterval)
+		"Diğer cihazlar etkilenmez. Çalışan `pronet up` hemen uygular.\n", p.Block, p.IP)
 	return nil
 }
 
@@ -154,4 +166,24 @@ func ago(t time.Time) string {
 	}
 	d := time.Since(t).Round(time.Second)
 	return d.String() + " önce"
+}
+
+func cmdLogout(args []string) error {
+	fs := flag.NewFlagSet("logout", flag.ExitOnError)
+	path := fs.String("state", client.DefaultStatePath(), "durum dosyası")
+	fs.Parse(args)
+	st, err := client.LoadState(*path)
+	if err != nil || st.Token == "" {
+		return errors.New("bu cihaz bir ağda değil")
+	}
+	st.Server = client.DefaultServer
+	if err := client.DeviceLogout(st); err != nil {
+		fmt.Fprintln(os.Stderr, "uyarı: sunucuya bildirilemedi:", err)
+	}
+	st.Token, st.NetworkID = "", ""
+	if err := st.Save(*path); err != nil {
+		return err
+	}
+	fmt.Println("Cihaz ağdan çıkarıldı. Çalışan bir servis varsa yeniden başlatın.")
+	return nil
 }

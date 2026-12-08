@@ -2,135 +2,306 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<title>ProNetworkManager</title>
+<title>Pro Network Manager</title>
 <style>
-  :root { --bg:#0d1117; --card:#161b22; --line:#30363d; --text:#e6edf3; --muted:#8b949e; --accent:#2f81f7; --ok:#3fb950; --bad:#f85149; --warn:#d29922; }
-  * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 "Segoe UI", system-ui, sans-serif; user-select:none; }
-  header { display:flex; align-items:center; gap:10px; padding:16px 18px; border-bottom:1px solid var(--line); }
-  .logo { width:34px; height:34px; border-radius:9px; background:linear-gradient(135deg,#2f81f7,#a371f7); display:grid; place-items:center; font-weight:700; font-size:18px; }
-  h1 { font-size:16px; margin:0; } .sub { color:var(--muted); font-size:12px; }
-  main { padding:16px 18px; display:flex; flex-direction:column; gap:14px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
-  .card h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 10px; font-weight:600; }
-  .status { display:flex; align-items:center; gap:12px; }
-  .big { width:14px; height:14px; border-radius:50%; background:var(--muted); flex:none; }
-  .big.on { background:var(--ok); box-shadow:0 0 10px var(--ok); } .big.wait { background:var(--warn); }
-  .status .t { font-size:17px; font-weight:600; } .status .d { color:var(--muted); font-size:12px; }
-  .spacer { flex:1; }
-  .mono { font-family:Consolas, "Cascadia Mono", monospace; user-select:text; }
-  .ip { font-size:24px; font-weight:600; }
-  .row { display:flex; justify-content:space-between; align-items:center; padding:6px 0; }
-  .row + .row { border-top:1px solid var(--line); }
-  .muted { color:var(--muted); }
-  button { background:#21262d; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:7px 12px; font:inherit; cursor:pointer; }
-  button:hover { border-color:var(--muted); } button:disabled { opacity:.5; cursor:default; }
-  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
-  button.danger { color:var(--bad); }
-  input { width:100%; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font:inherit; margin-bottom:8px; user-select:text; }
-  input:focus { outline:none; border-color:var(--accent); }
-  label { font-size:12px; color:var(--muted); display:block; margin-bottom:4px; }
-  .err { color:var(--bad); font-size:12px; min-height:16px; user-select:text; word-break:break-word; }
-  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--line); margin-right:8px; }
-  .dot.on { background:var(--ok); }
-  .hide { display:none !important; }
-  .inline { display:flex; gap:8px; } .inline input { margin:0; }
-  .foot { display:flex; gap:8px; justify-content:flex-end; }
+  :root{
+    --bg:#03060f; --card:rgba(12,22,48,.72); --card2:rgba(0,10,30,.55); --line:rgba(150,180,255,.13); --line2:rgba(150,180,255,.24);
+    --text:#eaf1ff; --muted:#7f93bd; --accent:#0057ff; --accent2:#3d8bff; --soft:#9fc4ff;
+    --ok:#4ade80; --bad:#ff6b7a; --warn:#fbbf24;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{margin:0;color:var(--text);font:14px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;user-select:none;
+    background:radial-gradient(ellipse 700px 420px at 50% -80px,rgba(0,87,255,.28),transparent 65%),
+               radial-gradient(ellipse 900px 600px at 50% 120%,rgba(0,40,120,.3),transparent 60%),var(--bg);
+    background-attachment:fixed;overflow-y:auto;}
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;
+    background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:44px 44px;
+    -webkit-mask-image:radial-gradient(ellipse 70% 45% at 50% 0%,#000 10%,transparent 75%);}
+  ::-webkit-scrollbar{width:10px;} ::-webkit-scrollbar-thumb{background:rgba(150,180,255,.18);border-radius:10px;border:3px solid transparent;background-clip:padding-box;}
+
+  header{display:flex;align-items:center;gap:12px;padding:18px 20px 6px;}
+  .logo{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;font-weight:800;font-size:17px;color:#fff;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 6px 22px rgba(0,87,255,.45),inset 0 1px 0 rgba(255,255,255,.25);}
+  h1{font-size:15px;margin:0;font-weight:700;letter-spacing:-.01em;}
+  .sub{color:var(--muted);font:11px "Cascadia Mono",Consolas,monospace;letter-spacing:.22em;text-transform:uppercase;}
+
+  main{padding:14px 20px 22px;display:flex;flex-direction:column;gap:14px;animation:in .25s ease;}
+  @keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;backdrop-filter:blur(14px);
+    box-shadow:0 10px 30px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.03);}
+  .card h2{display:flex;align-items:center;gap:8px;font:600 11px "Cascadia Mono",Consolas,monospace;text-transform:uppercase;letter-spacing:.16em;color:var(--muted);margin:0 0 10px;}
+
+  /* durum */
+  .status{display:flex;align-items:center;gap:16px;padding:18px;}
+  .power{width:58px;height:58px;border-radius:50%;flex:none;padding:0;display:grid;place-items:center;border:1px solid var(--line2);
+    background:var(--card2);color:var(--muted);transition:.2s;}
+  .power svg{width:24px;height:24px;}
+  .power:hover{border-color:var(--soft);color:var(--text);}
+  .status.on .power{color:#fff;border-color:transparent;background:linear-gradient(135deg,#16a34a,var(--ok));box-shadow:0 0 0 6px rgba(74,222,128,.12),0 8px 26px rgba(74,222,128,.35);}
+  .status.wait .power{color:var(--warn);border-color:rgba(251,191,36,.5);animation:pulse 1.2s infinite;}
+  @keyframes pulse{50%{box-shadow:0 0 0 8px rgba(251,191,36,.12)}}
+  .status .t{font-size:18px;font-weight:700;} .status .d{color:var(--muted);font-size:12.5px;}
+  .big{display:none;}
+  .spacer{flex:1;}
+  .mono{font-family:"Cascadia Mono",Consolas,monospace;user-select:text;}
+  .ip{font-size:26px;font-weight:600;letter-spacing:-.01em;background:linear-gradient(135deg,var(--text),var(--soft));-webkit-background-clip:text;color:transparent;}
+
+  .row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 2px;}
+  .row + .row{border-top:1px solid var(--line);}
+  .muted{color:var(--muted);}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px;}
+  .stat{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;}
+  .stat .k{font-size:11px;color:var(--muted);} .stat .v{font-weight:600;margin-top:2px;}
+
+  button{background:rgba(255,255,255,.04);color:var(--text);border:1px solid var(--line2);border-radius:10px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer;transition:.15s;white-space:nowrap;}
+  button:hover{border-color:var(--soft);background:rgba(159,196,255,.08);} button:disabled{opacity:.5;cursor:default;}
+  button.primary{color:#fff;border-color:transparent;background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 6px 18px rgba(0,87,255,.35);}
+  button.primary:hover{filter:brightness(1.1);}
+  button.danger{color:var(--bad);} button.danger:hover{border-color:var(--bad);background:rgba(255,107,122,.08);}
+  input,select{background:var(--card2);color:var(--text);border:1px solid var(--line2);border-radius:10px;padding:9px 12px;font:inherit;user-select:text;outline:none;transition:.15s;}
+  input{width:100%;} input::placeholder{color:#55688f;}
+  input:focus,select:focus{border-color:var(--accent2);box-shadow:0 0 0 3px rgba(61,139,255,.15);}
+  label{font-size:12px;color:var(--muted);display:block;margin-bottom:6px;}
+  .err{color:var(--bad);font-size:12.5px;min-height:0;user-select:text;word-break:break-word;}
+  .err:not(:empty){margin-top:8px;}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#3a4766;margin-right:10px;vertical-align:middle;}
+  .dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok);}
+  .hide{display:none !important;}
+  .tag{font-size:10.5px;font-weight:600;color:var(--soft);background:rgba(61,139,255,.1);border:1px solid rgba(61,139,255,.25);border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:middle;}
+  .inline{display:flex;gap:8px;align-items:center;}
+  .foot{display:flex;gap:8px;align-items:center;padding:2px 2px 0;}
+  .x{padding:4px 10px;font-size:12px;border-radius:8px;}
+  select.x{padding:4px 8px;}
+  .who{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12.5px;min-width:0;}
+  .who span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .av{width:26px;height:26px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:12px;font-weight:700;color:#fff;background:linear-gradient(135deg,#334a85,#1f2d55);border:1px solid var(--line2);}
+  .empty{color:var(--muted);text-align:center;padding:14px 0 6px;font-size:13px;}
+  .sec{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);}
+
+  /* giriş */
+  .hero{text-align:center;padding:34px 22px 26px;}
+  .hero .ring{width:74px;height:74px;margin:0 auto 16px;border-radius:22px;display:grid;place-items:center;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 12px 40px rgba(0,87,255,.5);}
+  .hero .ring svg{width:34px;height:34px;color:#fff;}
+  .hero h3{margin:0 0 6px;font-size:22px;font-weight:700;background:linear-gradient(135deg,var(--text),var(--soft));-webkit-background-clip:text;color:transparent;}
+  .hero p{margin:0 auto 18px;max-width:300px;}
+  .codebox{margin:4px auto 18px;padding:14px;border-radius:14px;background:var(--card2);border:1px dashed rgba(61,139,255,.45);max-width:280px;}
+  .code{font:700 30px "Cascadia Mono",Consolas,monospace;letter-spacing:.2em;margin-top:4px;color:#fff;text-shadow:0 0 18px rgba(61,139,255,.6);}
+  .hero .inline{justify-content:center;}
+  .hero button.primary{padding:11px 26px;font-size:14.5px;}
 </style>
 </head>
 <body>
 <header>
   <div class="logo">P</div>
-  <div><h1>ProNetworkManager</h1><div class="sub">Pro Technologies</div></div>
+  <div><h1>Pro Network Manager</h1><div class="sub">Pro Technologies</div></div>
 </header>
 
-<!-- İlk katılım -->
-<main id="join" class="hide">
-  <div class="card">
-    <h2>ProNet'e katıl</h2>
-    <label>Sunucu</label><input id="jServer" placeholder="192.168.1.150:8470">
-    <label>Auth key</label><input id="jKey" placeholder="pnk-..." type="password">
-    <label>Cihaz adı (boş: bilgisayar adı)</label><input id="jName">
-    <div class="err" id="jErr"></div>
-    <div class="foot"><button class="primary" id="jBtn">Katıl</button></div>
+<!-- Giriş -->
+<main id="login" class="hide">
+  <div class="card hero">
+    <div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M11 7.2 6.2 15.8M13 7.2l4.8 8.6M7.5 18h9"/></svg></div>
+    <h3>Hoş geldiniz</h3>
+    <p class="muted" id="lText">Devam etmek için hesabınızla giriş yapın. Giriş tarayıcıda açılır.</p>
+    <div class="codebox hide" id="lCodeBox">
+      <div class="muted" style="font-size:12px">Sayfa sorduğunda bu kodu yazın</div>
+      <div class="code" id="lCode"></div>
+    </div>
+    <div class="inline">
+      <button class="primary" id="lBtn">Giriş yap</button>
+      <button class="hide" id="lCancel">Vazgeç</button>
+    </div>
+    <div class="err" id="lErr"></div>
   </div>
+</main>
+
+<!-- Ağ seçimi -->
+<main id="pick" class="hide">
+  <div class="card">
+    <h2>Bu cihazı hangi ağa ekleyelim?</h2>
+    <div id="pNets"></div>
+    <div class="empty hide" id="pNone">Henüz bir ağınız yok. Aşağıdan yeni bir ağ açabilir ya da bir davet bekleyebilirsiniz.</div>
+  </div>
+  <div class="card hide" id="pInvCard">
+    <h2>Davetler</h2>
+    <div id="pInv"></div>
+  </div>
+  <div class="card">
+    <h2>Yeni ağ aç</h2>
+    <div class="inline"><input id="pNew" placeholder="Ağ adı"><button class="primary" id="pNewBtn">Oluştur</button></div>
+    <div class="err" id="pErr"></div>
+  </div>
+  <div class="foot"><div class="who"><span class="av" id="pAv">?</span><span id="pUser"></span></div><span class="spacer"></span><button class="danger" id="pLogout">Çıkış yap</button></div>
 </main>
 
 <!-- Bağlı/bağlı değil -->
 <main id="main" class="hide">
-  <div class="card status">
+  <div class="card status" id="sCard">
+    <button class="power" id="toggle" title="Bağlan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg></button>
+    <div style="min-width:0"><div class="t" id="sText">–</div><div class="d" id="sDesc"></div></div>
     <div class="big" id="sDot"></div>
-    <div><div class="t" id="sText">–</div><div class="d" id="sDesc"></div></div>
-    <div class="spacer"></div>
-    <button id="toggle">Bağlan</button>
   </div>
 
   <div class="card" id="selfCard">
     <h2>Bu cihaz</h2>
-    <div class="row"><span class="muted">Adres</span><span class="mono ip" id="selfIP">–</span></div>
-    <div class="row"><span class="muted">Ad / numara</span><span id="selfName">–</span></div>
-    <div class="row"><span class="muted">Görünüm bloğu</span><span class="mono" id="selfBlock">–</span></div>
-    <div style="margin-top:10px">
-      <label>Bu cihazın ağı göreceği bloğu değiştir (ör. 10.10.3.* — otomatik için "auto")</label>
+    <div class="mono ip" id="selfIP">–</div>
+    <div class="grid">
+      <div class="stat"><div class="k">Ad / numara</div><div class="v" id="selfName">–</div></div>
+      <div class="stat"><div class="k">Görünüm bloğu</div><div class="v mono" id="selfBlock">–</div></div>
+    </div>
+    <div class="sec">
+      <label>Bu cihazın ağı göreceği blok (ör. 10.10.3.* — otomatik için "auto")</label>
       <div class="inline"><input id="blk" placeholder="10.10.3.*"><button id="blkBtn">Değiştir</button></div>
       <div class="err" id="blkErr"></div>
     </div>
   </div>
 
   <div class="card">
-    <h2>Cihazlar</h2>
+    <h2>Cihazlar <span id="netName" style="text-transform:none;letter-spacing:0;color:var(--soft)"></span></h2>
     <div id="peers"></div>
-    <div class="muted hide" id="noPeers">Ağda başka cihaz yok.</div>
+    <div class="empty hide" id="noPeers">Ağda başka cihaz yok.</div>
   </div>
 
-  <div class="foot"><span class="muted mono" id="srv" style="margin-right:auto;font-size:12px;align-self:center"></span><button class="danger" id="leave">Ağdan ayrıl</button></div>
+  <div class="card" id="mgmt">
+    <h2>Ağ yönetimi <span class="tag" id="mRole" style="letter-spacing:0;margin:0"></span></h2>
+    <div id="mMembers"></div>
+    <div id="mInvites"></div>
+    <div id="mInviteForm" class="hide sec">
+      <label>Davet et. Kişiye bir davet e-postası gider; uygulamada giriş yapınca daveti görür.</label>
+      <div class="inline"><input id="mEmail" placeholder="ad@ornek.com"><select id="mInvRole"><option value="member">Üye</option><option value="admin">Yönetici</option></select><button class="primary" id="mInvBtn">Davet et</button></div>
+    </div>
+    <div class="err" id="mErr"></div>
+  </div>
+
+  <div class="foot">
+    <div class="who"><span class="av" id="uAv">?</span><span id="uEmail"></span></div><span class="spacer"></span>
+    <button id="switchNet">Ağ değiştir</button>
+    <button class="danger" id="logout">Çıkış yap</button>
+  </div>
 </main>
 
 <script>
 const $ = (id) => document.getElementById(id);
 const App = () => window.go.main.App;
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
-const view = (b) => String(b || "").replace(/\.0\/24$/, ".*");
+const blockView = (b) => String(b || "").replace(/\.0\/24$/, ".*");
 let st = null;
+const initial = () => ((me && (me.user.name || me.user.email)) || "?").trim().charAt(0).toLocaleUpperCase("tr");
+
+const ROLE = { owner: "Sahip", admin: "Yönetici", member: "Üye" };
+let me = null, detail = null, picking = false, lastAcct = 0;
 
 function render() {
-  $("join").classList.toggle("hide", st.registered);
-  $("main").classList.toggle("hide", !st.registered);
-  if (!st.registered) return;
+  const view = !st.logged_in && !st.registered ? "login" : (!st.registered || picking) ? "pick" : "main";
+  for (const v of ["login", "pick", "main"]) $(v).classList.toggle("hide", v !== view);
+  if (view === "login") {
+    $("lBtn").textContent = st.logging_in ? "Tarayıcıyı yeniden aç" : "Giriş yap";
+    $("lText").textContent = st.logging_in ? "Tarayıcıda girişi tamamlayın; bu pencere kendiliğinden devam eder." : "Devam etmek için hesabınızla giriş yapın. Giriş tarayıcıda açılır.";
+    $("lCancel").classList.toggle("hide", !st.logging_in);
+    $("lCodeBox").classList.toggle("hide", !st.login_code);
+    $("lCode").textContent = st.login_code || "";
+    $("lErr").textContent = st.error || "";
+    return;
+  }
+  if (view === "pick") return renderPick();
   const running = st.connected || st.connecting || !!st.self;
-  $("sDot").className = "big " + (st.connected ? "on" : st.connecting ? "wait" : "");
+  $("sCard").className = "card status " + (st.connected ? "on" : st.connecting ? "wait" : "");
   $("sText").textContent = st.connected ? "Bağlı" : st.connecting ? "Bağlanıyor…" : "Bağlı değil";
-  $("sDesc").textContent = st.error ? st.error : st.connected ? (st.network + " ağı") : "";
+  $("sDesc").textContent = st.error ? st.error : st.connected ? (st.network + " ağı") : running ? "" : "Bağlanmak için düğmeye basın";
   $("sDesc").style.color = st.error ? "var(--bad)" : "";
-  $("toggle").textContent = running ? "Bağlantıyı kes" : "Bağlan";
-  $("toggle").className = running ? "" : "primary";
-  $("srv").textContent = st.server;
+  $("toggle").title = running ? "Bağlantıyı kes" : "Bağlan";
   const s = st.self;
   $("selfIP").textContent = s ? s.ip : "–";
   $("selfName").textContent = s ? `${s.name} · .${s.index}` : st.name;
-  $("selfBlock").textContent = s ? view(s.block) : "–";
-  $("peers").innerHTML = st.peers.map(p => `
-    <div class="row"><span><span class="dot ${p.online ? "on" : ""}"></span>${esc(p.name)} <span class="muted">.${p.index}</span></span>
+  $("selfBlock").textContent = s ? blockView(s.block) : "–";
+  $("netName").textContent = st.network ? "· " + st.network : "";
+  $("peers").innerHTML = (st.peers || []).map(p => `
+    <div class="row"><span><span class="dot ${p.online ? "on" : ""}"></span>${esc(p.name)} <span class="muted">.${p.index}</span>${p.online ? ` <span class="tag" title="${p.relayed ? "Doğrudan bağlanılamadı; trafik sunucu üzerinden (şifreli) aktarılıyor" : "Doğrudan bağlantı"}">${p.relayed ? "relay" : "doğrudan"}</span>` : ""}</span>
     <span class="mono">${esc(p.ip)}</span></div>`).join("");
-  $("noPeers").classList.toggle("hide", st.peers.length > 0 || !s);
+  $("noPeers").classList.toggle("hide", (st.peers || []).length > 0 || !s);
+  $("uEmail").textContent = me ? me.user.email : "";
+  $("uAv").textContent = initial();
+  $("switchNet").classList.toggle("hide", !st.logged_in);
+  $("mgmt").classList.toggle("hide", !st.logged_in || !detail);
+  if (detail) renderMgmt();
 }
 
-async function refresh() {
-  try { st = await App().Status(); render(); } catch (e) { console.error(e); }
+function renderPick() {
+  const nets = (me && me.networks) || [], inv = (me && me.invites) || [];
+  $("pNets").innerHTML = nets.map(n => `<div class="row"><span>${esc(n.name)} <span class="tag">${ROLE[n.role] || n.role}</span>${n.id === st.network_id ? ' <span class="tag">bu cihaz</span>' : ""}</span><button class="primary x" data-use="${esc(n.id)}">Bu ağa ekle</button></div>`).join("");
+  $("pNone").classList.toggle("hide", nets.length > 0);
+  $("pInvCard").classList.toggle("hide", inv.length === 0);
+  $("pInv").innerHTML = inv.map(n => `<div class="row"><span>${esc(n.name)} <span class="tag">${ROLE[n.role] || n.role}</span></span><button class="x" data-accept="${esc(n.id)}">Kabul et</button></div>`).join("");
+  $("pUser").textContent = me ? me.user.email : "";
+  $("pAv").textContent = initial();
+}
+
+function renderMgmt() {
+  const admin = detail.my_role === "owner" || detail.my_role === "admin";
+  $("mRole").textContent = ROLE[detail.my_role] || detail.my_role;
+  const owners = {};
+  for (const d of detail.devices || []) (owners[d.owner] ||= []).push(d);
+  $("mMembers").innerHTML = (detail.members || []).map(m => {
+    const mine = me && m.id === me.user.id;
+    const roleCtl = admin && m.role !== "owner" && !mine
+      ? `<select data-role="${esc(m.id)}"><option value="member" ${m.role === "member" ? "selected" : ""}>Üye</option><option value="admin" ${m.role === "admin" ? "selected" : ""}>Yönetici</option></select>`
+      : `<span class="tag">${ROLE[m.role]}</span>`;
+    const rm = m.role !== "owner" && (admin || mine) ? `<button class="x danger" data-rm="${esc(m.id)}">${mine ? "Ayrıl" : "Çıkar"}</button>` : "";
+    const devs = (owners[m.email] || []).map(d => `<div class="row" style="padding-left:16px"><span class="muted">${esc(d.name)} · <span class="mono">${esc(d.ip)}</span></span>${admin || mine ? `<button class="x danger" data-rmdev="${esc(d.public_key)}">Kaldır</button>` : ""}</div>`).join("");
+    return `<div class="row"><span>${esc(m.name || m.email)} <span class="muted">${esc(m.email)}</span></span><span class="inline">${roleCtl}${rm}</span></div>${devs}`;
+  }).join("");
+  $("mInvites").innerHTML = (detail.invites || []).map(i => `<div class="row"><span class="muted">Davet: ${esc(i.email)} <span class="tag">${ROLE[i.role]}</span></span>${admin ? `<button class="x" data-uninv="${esc(i.email)}">İptal</button>` : ""}</div>`).join("");
+  $("mInviteForm").classList.toggle("hide", !admin);
+}
+
+async function loadAccount(force) {
+  if (!st || !st.logged_in) { me = detail = null; return; }
+  if (!force && Date.now() - lastAcct < 5000) return;
+  lastAcct = Date.now();
+  try {
+    me = await App().Account();
+    detail = st.network_id && (me.networks || []).some(n => n.id === st.network_id) ? await App().Network(st.network_id) : null;
+  } catch (e) { console.error(e); }
+}
+
+async function refresh(force) {
+  try { st = await App().Status(); await loadAccount(force); render(); } catch (e) { console.error(e); }
 }
 
 async function busy(btn, fn, errEl) {
   btn.disabled = true; if (errEl) errEl.textContent = "";
   try { await fn(); } catch (e) { if (errEl) errEl.textContent = String(e); }
-  btn.disabled = false; refresh();
+  btn.disabled = false; await refresh(true);
 }
 
-$("jBtn").onclick = () => busy($("jBtn"), () => App().Join($("jServer").value, $("jKey").value, $("jName").value), $("jErr"));
+const mg = (method, what, body) => App().Manage(st.network_id, method, what, body);
+
+$("lBtn").onclick = () => busy($("lBtn"), () => App().Login(), $("lErr"));
+$("lCancel").onclick = () => busy($("lCancel"), () => App().CancelLogin(), null);
+$("pNewBtn").onclick = () => busy($("pNewBtn"), async () => { await App().CreateNetwork($("pNew").value); $("pNew").value = ""; }, $("pErr"));
+$("pLogout").onclick = $("logout").onclick = (e) => busy(e.target, async () => { picking = false; await App().Logout(); }, null);
+$("switchNet").onclick = () => { picking = true; refresh(true); };
+$("pick").onclick = (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.use) busy(b, async () => { await App().UseNetwork(b.dataset.use); picking = false; }, $("pErr"));
+  if (b.dataset.accept) busy(b, () => App().AcceptInvite(b.dataset.accept), $("pErr"));
+};
+$("mgmt").onclick = (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.rm && confirm("Bu üye ve cihazları ağdan çıkarılsın mı?")) busy(b, () => mg("DELETE", "members", { user_id: b.dataset.rm }), $("mErr"));
+  if (b.dataset.rmdev && confirm("Bu cihaz ağdan kaldırılsın mı?")) busy(b, () => mg("DELETE", "devices", { public_key: b.dataset.rmdev }), $("mErr"));
+  if (b.dataset.uninv) busy(b, () => mg("DELETE", "invites", { email: b.dataset.uninv }), $("mErr"));
+};
+$("mgmt").onchange = (e) => {
+  const sel = e.target; if (!sel.dataset.role) return;
+  busy(sel, () => mg("POST", "members/role", { user_id: sel.dataset.role, role: sel.value }), $("mErr"));
+};
+$("mInvBtn").onclick = () => busy($("mInvBtn"), async () => { await mg("POST", "invites", { email: $("mEmail").value.trim(), role: $("mInvRole").value }); $("mEmail").value = ""; }, $("mErr"));
 $("toggle").onclick = () => busy($("toggle"), () => (st.self || st.connecting) ? App().Disconnect() : App().Connect(), null);
 $("blkBtn").onclick = () => busy($("blkBtn"), async () => { await App().SetBlock($("blk").value); $("blk").value = ""; }, $("blkErr"));
-$("leave").onclick = () => busy($("leave"), () => App().Leave(), null);
 
-window.addEventListener("load", () => { refresh(); setInterval(refresh, 1500); });
+window.addEventListener("load", () => { refresh(true); setInterval(() => refresh(false), 1500); });
 </script>
 </body>
 </html>

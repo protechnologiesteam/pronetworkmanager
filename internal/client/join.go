@@ -1,7 +1,7 @@
 package client
 
 import (
-	"errors"
+	"context"
 	"fmt"
 	"log"
 	"os"
@@ -12,30 +12,26 @@ import (
 	"pronetworkmanager/internal/api"
 )
 
-// JoinOptions, cihazı ağa hazırlamak için gerekenlerdir. Boş alanlar kayıtlı durumdan alınır.
+// DefaultServer, Pro Network Manager koordinasyon sunucusudur. Sabittir ve arayüzde gösterilmez.
+const DefaultServer = "https://pnmserver.protechnologies.com.tr"
+
+// JoinOptions, cihazı hazırlamak için gerekenlerdir. Boş alanlar kayıtlı durumdan alınır.
 type JoinOptions struct {
 	StatePath string
-	Server    string // ör. http://192.168.1.150:8470
-	AuthKey   string // ilk katılımda (ya da yeniden kayıtta) gerekli
 	Name      string // boşsa bilgisayar adı
 	Port      int    // 0 ise 41700
 	Endpoint  string // boşsa otomatik bulunur
 }
 
-// Prepare, durumu yükler (yoksa oluşturur), gerekirse anahtar üretip sunucuya kaydolur
-// ve diğer cihazların bu cihaza ulaşacağı uç noktayı döndürür. Komut satırı ve
-// masaüstü uygulaması bu fonksiyonu ortak kullanır.
+// Prepare, durumu yükler (yoksa oluşturur), gerekirse WireGuard anahtarı üretir ve
+// diğer cihazların bu cihaza ulaşacağı uç noktayı döndürür. Sunucuya kayıt yapmaz:
+// cihaz anahtarı yoksa önce giriş (LoginDevice ya da uygulamada RegisterDevice) gerekir.
 func Prepare(o JoinOptions) (*State, string, error) {
 	st, err := LoadState(o.StatePath)
 	if err != nil {
 		st = &State{}
 	}
-	if o.Server != "" {
-		st.Server = o.Server
-	}
-	if st.Server == "" {
-		return nil, "", errors.New("sunucu adresi gerekli")
-	}
+	st.Server = DefaultServer // sabit; kullanıcı değiştiremez
 	if o.Name != "" {
 		st.Name = o.Name
 	}
@@ -55,11 +51,9 @@ func Prepare(o JoinOptions) (*State, string, error) {
 		}
 		st.PrivateKey = k.String()
 	}
-	priv, err := wgtypes.ParseKey(st.PrivateKey)
-	if err != nil {
+	if _, err := wgtypes.ParseKey(st.PrivateKey); err != nil {
 		return nil, "", err
 	}
-
 	ep := o.Endpoint
 	if ep == "" {
 		lip, err := LocalIPToward(st.Server)
@@ -68,20 +62,47 @@ func Prepare(o JoinOptions) (*State, string, error) {
 		}
 		ep = lip + ":" + strconv.Itoa(st.ListenPort)
 	}
-
-	if st.Token == "" || o.AuthKey != "" {
-		if o.AuthKey == "" {
-			return nil, "", errors.New("ilk katılımda auth key gerekli")
-		}
-		resp, err := Register(st.Server, api.RegisterRequest{
-			AuthKey: o.AuthKey, Name: st.Name, PublicKey: priv.PublicKey().String(), Endpoint: ep,
-			LocalPrefixes: LocalPrefixes(),
-		})
-		if err != nil {
-			return nil, "", err
-		}
-		st.Token = resp.Token
-		log.Printf("%s ağına kaydedildi: %s -> %s", resp.Network, resp.Self.Name, resp.Self.IP)
-	}
 	return st, ep, st.Save(o.StatePath)
+}
+
+// Device, bu cihazın sunucuya kendini tanıtma bilgisidir.
+func (st *State) Device(endpoint string) api.DeviceInfo {
+	k, _ := wgtypes.ParseKey(st.PrivateKey)
+	return api.DeviceInfo{Name: st.Name, PublicKey: k.PublicKey().String(), Endpoint: endpoint, LocalPrefixes: LocalPrefixes()}
+}
+
+// LoginDevice, cihazı "linkle giriş" ile ağa ekler: giriş linkini ve eşleşme kodunu show'a verir,
+// kullanıcı tarayıcıda giriş yapıp onaylayınca cihaz anahtarını kaydeder.
+func LoginDevice(ctx context.Context, st *State, statePath, endpoint string, show func(url, code string)) error {
+	dev := st.Device(endpoint)
+	start, err := LoginStart(st.Server, api.LoginStartRequest{Kind: api.LoginNetwork, Device: &dev})
+	if err != nil {
+		return err
+	}
+	show(start.URL, start.Code)
+	res, err := LoginWait(ctx, st.Server, start)
+	if err != nil {
+		return err
+	}
+	st.Token = res.DeviceToken
+	if res.Self != nil {
+		log.Printf("%s ağına eklendi: %s -> %s", res.Network, res.Self.Name, res.Self.IP)
+	}
+	return st.Save(statePath)
+}
+
+// LoginApp, uygulamaya (hesaba) giriş yapar: linki ve kodu show'a verir, giriş bitince
+// uygulama oturum anahtarını kaydeder.
+func LoginApp(ctx context.Context, st *State, statePath string, show func(url, code string)) error {
+	start, err := LoginStart(st.Server, api.LoginStartRequest{Kind: api.LoginApp})
+	if err != nil {
+		return err
+	}
+	show(start.URL, start.Code)
+	res, err := LoginWait(ctx, st.Server, start)
+	if err != nil {
+		return err
+	}
+	st.UserToken = res.UserToken
+	return st.Save(statePath)
 }

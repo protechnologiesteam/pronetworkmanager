@@ -21,17 +21,57 @@ func newNetConfigurator(d tun.Device) *netConfigurator {
 	return &netConfigurator{luid: winipcfg.LUID(nt.LUID())}
 }
 
+// gone: silinmek istenen şey zaten yoksa (Windows "Element not found") hata sayılmaz.
+// Eski adres kaldırılınca Windows ona bağlı rotaları kendisi siler; aynı anda biz de
+// silmeye çalışınca bu hata gelir.
+func gone(err error) bool {
+	return err == nil || errors.Is(err, windows.ERROR_NOT_FOUND) || errors.Is(err, windows.ERROR_FILE_NOT_FOUND)
+}
+
 // Apply, arayüze bu cihazın adresini görünüm bloğunun maskesiyle (/24) atar;
-// Windows bloğun tamamı için on-link rotayı kendisi ekler.
+// Windows bloğun tamamı için on-link rotayı kendisi ekler. Blok değişirken önce
+// yeni adres eklenir, sonra eskiler kaldırılır.
 func (n *netConfigurator) Apply(self netip.Addr, block netip.Prefix) error {
 	if n.luid == 0 {
 		return errors.New("arayüz LUID bulunamadı")
 	}
 	fam := winipcfg.AddressFamily(windows.AF_INET)
-	if err := n.luid.SetRoutesForFamily(fam, nil); err != nil { // eski sürümden kalan /32 rotalar
+	want := netip.PrefixFrom(self, block.Bits())
+
+	if err := n.luid.AddIPAddress(want); err != nil && !errors.Is(err, windows.ERROR_OBJECT_ALREADY_EXISTS) {
 		return err
 	}
-	return n.luid.SetIPAddressesForFamily(fam, []netip.Prefix{netip.PrefixFrom(self, block.Bits())})
+	rows, err := winipcfg.GetUnicastIPAddressTable(fam)
+	if err != nil {
+		return err
+	}
+	for i := range rows {
+		r := &rows[i]
+		if r.InterfaceLUID != n.luid {
+			continue
+		}
+		if p := r.Address.Addr(); p.IsValid() && netip.PrefixFrom(p, int(r.OnLinkPrefixLength)) != want {
+			if err := r.Delete(); !gone(err) {
+				return err
+			}
+		}
+	}
+	// Eski sürümden kalan /32 rotalar ve eski bloğun rotası (Windows silmediyse).
+	routes, err := winipcfg.GetIPForwardTable2(fam)
+	if err != nil {
+		return err
+	}
+	for i := range routes {
+		r := &routes[i]
+		d := r.DestinationPrefix.Prefix()
+		if r.InterfaceLUID != n.luid || !d.IsValid() || d.Overlaps(block) || !d.Addr().IsPrivate() {
+			continue // yeni blok, çok yayın/yayın ve Windows'un kendi rotaları kalır
+		}
+		if err := r.Delete(); !gone(err) {
+			return err
+		}
+	}
+	return nil
 }
 
 func (n *netConfigurator) Close() {}
