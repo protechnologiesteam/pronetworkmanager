@@ -151,6 +151,12 @@ func SetIPBlock(st *State, block string) (*api.Peer, error) {
 	return &out, call("POST", st.Server, "/api/setipblock", st.Token, api.SetIPBlockRequest{Block: block}, &out)
 }
 
+// SetExit, bu cihazın VPN sunucusu olmasını açar/kapatır.
+func SetExit(st *State, on bool) error {
+	var out api.Peer
+	return call("POST", st.Server, "/api/exit", st.Token, api.ExitRequest{Enabled: on}, &out)
+}
+
 // LocalIPToward, sunucuya giderken kullanılan yerel IP'yi bulur (paket göndermez).
 func LocalIPToward(server string) (string, error) {
 	u, err := url.Parse(server)

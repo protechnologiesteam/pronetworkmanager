@@ -1,0 +1,7 @@
+// Pro Network Manager servisinin systemd-resolved üzerinden DNS ayarlamasına izin verir.
+polkit.addRule(function(action, subject) {
+    if (subject.user == "ProNetworkManager" &&
+        action.id.indexOf("org.freedesktop.resolve1.") == 0) {
+        return polkit.Result.YES;
+    }
+});

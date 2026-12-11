@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="512" height="512">
+  <title>Pro Network Manager</title>
+  <defs>
+    <linearGradient id="g" x1="40" y1="30" x2="160" y2="170" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2a9bff"/>
+      <stop offset="1" stop-color="#0a66f5"/>
+    </linearGradient>
+  </defs>
+  <rect width="200" height="200" rx="44" fill="#0b1630"/>
+  <path d="M100 30 L158 52 L158 100 Q158 150 100 172 Q42 150 42 100 L42 52 Z" fill="none" stroke="url(#g)" stroke-width="10" stroke-linejoin="round"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="6">
+    <path d="M100 124 L100 98 L122 76" stroke="url(#g)"/>
+    <path d="M100 98 L80 80" stroke="url(#g)"/>
+    <path d="M100 124 L82 124 L74 116" stroke="#1fd2ff"/>
+    <path d="M100 124 L118 124" stroke="#1fd2ff"/>
+  </g>
+  <circle cx="126" cy="72" r="7.5" fill="none" stroke="#2a9bff" stroke-width="5"/>
+  <circle cx="76" cy="76" r="7.5" fill="none" stroke="#2a9bff" stroke-width="5"/>
+  <circle cx="70" cy="112" r="6.5" fill="none" stroke="#1fd2ff" stroke-width="4.5"/>
+  <circle cx="124" cy="124" r="6.5" fill="none" stroke="#1fd2ff" stroke-width="4.5"/>
+  <circle cx="100" cy="124" r="11" fill="url(#g)"/>
+</svg>

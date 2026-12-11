@@ -273,6 +273,10 @@ func (s *Server) handleWebApprove(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	netID := req.NetworkID
+	if newName != "" && s.nameTakenLocked(newName, "") {
+		writeErr(w, 409, errNameTaken)
+		return
+	}
 	if newName != "" {
 		netID = s.createNetworkLocked(u, newName).ID
 	}

@@ -281,6 +281,11 @@ func (g *googleAdmin) oobLink(ctx context.Context, requestType, email string) (s
 	if strings.HasPrefix(out.Error.Message, "EMAIL_NOT_FOUND") || strings.HasPrefix(out.Error.Message, "USER_NOT_FOUND") {
 		return "", errNoAccount
 	}
+	if resp.StatusCode == 200 && out.OobLink == "" {
+		// E-posta numaralandırma koruması: hesap yoksa (ya da yalnızca Google ile giriş
+		// yapıyorsa) Firebase hata vermeden boş yanıt döner.
+		return "", errNoAccount
+	}
 	if resp.StatusCode != 200 || out.OobLink == "" {
 		return "", fmt.Errorf("Firebase linki üretilemedi: HTTP %d %s", resp.StatusCode, out.Error.Message)
 	}
@@ -318,7 +323,12 @@ func (s *Server) sendAsync(what string, f func(context.Context) error) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		if err := f(ctx); err != nil && !errors.Is(err, errNoAccount) {
+		switch err := f(ctx); {
+		case err == nil:
+			log.Printf("e-posta (%s) Brevo'ya verildi", what)
+		case errors.Is(err, errNoAccount):
+			log.Printf("e-posta (%s) gönderilmedi: bu adresle şifreli bir hesap yok", what)
+		default:
 			log.Printf("e-posta (%s) gönderilemedi: %v", what, err)
 		}
 	}()

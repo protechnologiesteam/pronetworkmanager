@@ -18,6 +18,18 @@ const MaxIndex = 254
 // CanonicalBlock, tünel içindeki ortak adres alanıdır; işletim sistemine görünmez.
 var CanonicalBlock = netip.MustParsePrefix("10.255.255.0/24")
 
+// V6Block, cihazların IPv6 adres alanıdır (ULA). IPv6'da görünüm bloğu yoktur: n numaralı
+// cihaz her cihazda aynı adresle (V6(n)) görünür. VPN açıkken IPv6 trafiği de bu adreslerle
+// tünelden VPN sunucusuna taşınır.
+var V6Block = netip.MustParsePrefix("fd50:4e4d:0:1::/64")
+
+// V6, n numaralı cihazın IPv6 adresidir.
+func V6(n int) netip.Addr {
+	a := V6Block.Addr().As16()
+	a[14], a[15] = byte(n>>8), byte(n)
+	return netip.AddrFrom16(a)
+}
+
 var ErrFull = errors.New("ipam: ağda boş cihaz numarası kalmadı (en fazla 254)")
 
 // DefaultBlocks, varsayılan blok sırasıdır: 192.168.1-9.*, sonra 10.10.0-255.*.

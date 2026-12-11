@@ -2,6 +2,7 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"log"
 	"net/http"
@@ -23,7 +24,16 @@ func main() {
 	mailFrom := flag.String("mail-from", "noreply@protechnologies.com.tr", "Brevo'da doğrulanmış gönderen adresi")
 	mailName := flag.String("mail-name", "Pro Network Manager", "gönderen adı")
 	download := flag.String("download-url", "https://github.com/protechnologiesteam/pronetworkmanager/releases/latest", "davet e-postasındaki indirme bağlantısı")
+	wipe := flag.Bool("wipe-firebase-users", false, "Firebase'deki TÜM giriş hesaplarını kalıcı olarak sil ve çık (--google-credentials gerekir)")
 	flag.Parse()
+	if *wipe {
+		n, err := server.WipeFirebaseUsers(context.Background(), *saFile)
+		log.Printf("Firebase: %d hesap silindi", n)
+		if err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 
 	var ex []netip.Prefix
 	for _, s := range strings.Split(*exclude, ",") {

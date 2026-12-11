@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Pro Network Manager
+Exec=/usr/bin/ProNetworkManager
+Icon=ProNetworkManager
+Terminal=false
+Categories=Network;

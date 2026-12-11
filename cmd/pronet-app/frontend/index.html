@@ -21,8 +21,7 @@
   ::-webkit-scrollbar{width:10px;} ::-webkit-scrollbar-thumb{background:rgba(150,180,255,.18);border-radius:10px;border:3px solid transparent;background-clip:padding-box;}
 
   header{display:flex;align-items:center;gap:12px;padding:18px 20px 6px;}
-  .logo{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;font-weight:800;font-size:17px;color:#fff;
-    background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 6px 22px rgba(0,87,255,.45),inset 0 1px 0 rgba(255,255,255,.25);}
+  .logo{width:36px;height:36px;border-radius:9px;display:block;box-shadow:0 6px 22px rgba(0,87,255,.35);}
   h1{font-size:15px;margin:0;font-weight:700;letter-spacing:-.01em;}
   .sub{color:var(--muted);font:11px "Cascadia Mono",Consolas,monospace;letter-spacing:.22em;text-transform:uppercase;}
 
@@ -79,6 +78,34 @@
   .empty{color:var(--muted);text-align:center;padding:14px 0 6px;font-size:13px;}
   .sec{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);}
 
+  /* sekmeler */
+  .tabs{display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--card2);border:1px solid var(--line);}
+  .tabs button{flex:1;border:none;background:transparent;color:var(--muted);padding:8px 6px;border-radius:10px;font-size:13px;display:flex;align-items:center;justify-content:center;gap:6px;}
+  .tabs button:hover{background:rgba(159,196,255,.06);color:var(--text);}
+  .tabs button.sel{color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 4px 14px rgba(0,87,255,.35);}
+  .tabs svg{width:15px;height:15px;flex:none;}
+  .tabs .badge{min-width:16px;height:16px;padding:0 5px;border-radius:999px;font-size:10px;line-height:16px;background:rgba(255,255,255,.18);}
+  [data-tab]{animation:in .2s ease;}
+
+  /* VPN */
+  .vpnhead{display:flex;align-items:center;gap:12px;}
+  .shield{width:40px;height:40px;border-radius:12px;flex:none;display:grid;place-items:center;background:var(--card2);border:1px solid var(--line2);color:var(--muted);transition:.2s;}
+  .shield svg{width:20px;height:20px;}
+  .vpn-on .shield{color:#fff;border-color:transparent;background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 6px 20px rgba(0,87,255,.45);}
+  .vpnhead .t{font-weight:700;} .vpnhead .d{font-size:12.5px;color:var(--muted);}
+  .vopt{display:flex;align-items:center;gap:10px;padding:10px 12px;margin-top:8px;border-radius:12px;background:var(--card2);border:1px solid var(--line);}
+  .vopt.active{border-color:rgba(61,139,255,.6);box-shadow:0 0 0 3px rgba(61,139,255,.12);}
+  .vopt .n{font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .switch{display:flex;align-items:center;gap:12px;cursor:pointer;}
+  .switch .txt{flex:1;} .switch .txt b{display:block;font-weight:600;} .switch .txt span{font-size:12px;color:var(--muted);}
+  .tg{width:42px;height:24px;border-radius:999px;background:#26324f;border:1px solid var(--line2);position:relative;flex:none;transition:.2s;}
+  .tg::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#9aa9c9;transition:.2s;}
+  .switch.on .tg{background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent;}
+  .switch.on .tg::after{left:20px;background:#fff;}
+  .switch.busy{opacity:.6;pointer-events:none;}
+  .switch.disabled{opacity:.45;pointer-events:none;}
+  .tag.vpn{color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent;}
+
   /* giriş */
   .hero{text-align:center;padding:34px 22px 26px;}
   .hero .ring{width:74px;height:74px;margin:0 auto 16px;border-radius:22px;display:grid;place-items:center;
@@ -89,14 +116,27 @@
   .codebox{margin:4px auto 18px;padding:14px;border-radius:14px;background:var(--card2);border:1px dashed rgba(61,139,255,.45);max-width:280px;}
   .code{font:700 30px "Cascadia Mono",Consolas,monospace;letter-spacing:.2em;margin-top:4px;color:#fff;text-shadow:0 0 18px rgba(61,139,255,.6);}
   .hero .inline{justify-content:center;}
+  .linkbox{margin:0 auto 16px;max-width:320px;text-align:left;}
+  .linkbox .muted{font-size:12px;margin-bottom:6px;text-align:center;}
+  .linkrow{display:flex;gap:6px;}
+  .linkrow input{font:12px "Cascadia Mono",Consolas,monospace;color:var(--soft);cursor:text;}
   .hero button.primary{padding:11px 26px;font-size:14.5px;}
 </style>
 </head>
 <body>
 <header>
-  <div class="logo">P</div>
+  <img class="logo" src="icon.svg" alt="">
   <div><h1>Pro Network Manager</h1><div class="sub">Pro Technologies</div></div>
 </header>
+
+<!-- Servis çalışmıyor -->
+<main id="down" class="hide">
+  <div class="card hero">
+    <h3>Servis çalışmıyor</h3>
+    <p class="muted">Pro Network Manager'ın arka plan servisi (ProNetworkManager) şu an çalışmıyor. Bilgisayarı yeniden başlatın ya da programı yeniden kurun. Linux'ta: <span class="mono">sudo systemctl start ProNetworkManager</span></p>
+    <div class="err" id="dErr"></div>
+  </div>
+</main>
 
 <!-- Giriş -->
 <main id="login" class="hide">
@@ -107,6 +147,10 @@
     <div class="codebox hide" id="lCodeBox">
       <div class="muted" style="font-size:12px">Sayfa sorduğunda bu kodu yazın</div>
       <div class="code" id="lCode"></div>
+    </div>
+    <div class="linkbox hide" id="lLinkBox">
+      <div class="muted">Tarayıcı açılmadıysa bu bağlantıyı kendiniz açın</div>
+      <div class="linkrow"><input id="lLink" readonly><button class="x" id="lCopy">Kopyala</button></div>
     </div>
     <div class="inline">
       <button class="primary" id="lBtn">Giriş yap</button>
@@ -143,27 +187,54 @@
     <div class="big" id="sDot"></div>
   </div>
 
-  <div class="card" id="selfCard">
+  <div class="tabs" id="tabs">
+    <button data-t="self"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Bu cihaz</button>
+    <button data-t="vpn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v6c0 4.5 3.2 7.8 7.5 9 4.3-1.2 7.5-4.5 7.5-9V6z"/></svg>VPN</button>
+    <button data-t="peers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M11 7.2 6.2 15.8M13 7.2l4.8 8.6"/></svg>Cihazlar<span class="badge" id="peerCount">0</span></button>
+    <button data-t="mgmt" id="tabMgmt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a5.5 5.5 0 0 1 3.5 6"/></svg>Yönetim</button>
+  </div>
+
+  <div class="card" id="selfCard" data-tab="self">
     <h2>Bu cihaz</h2>
     <div class="mono ip" id="selfIP">–</div>
     <div class="grid">
       <div class="stat"><div class="k">Ad / numara</div><div class="v" id="selfName">–</div></div>
       <div class="stat"><div class="k">Görünüm bloğu</div><div class="v mono" id="selfBlock">–</div></div>
     </div>
-    <div class="sec">
+    <div class="sec" id="blkSec">
       <label>Bu cihazın ağı göreceği blok (ör. 10.10.3.* — otomatik için "auto")</label>
       <div class="inline"><input id="blk" placeholder="10.10.3.*"><button id="blkBtn">Değiştir</button></div>
       <div class="err" id="blkErr"></div>
     </div>
   </div>
 
-  <div class="card">
+  <div class="card" id="vpnCard" data-tab="vpn">
+    <div class="vpnhead">
+      <div class="shield"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v6c0 4.5 3.2 7.8 7.5 9 4.3-1.2 7.5-4.5 7.5-9V6z"/><path d="m9 12 2 2 4-4"/></svg></div>
+      <div style="min-width:0"><div class="t" id="vTitle">VPN kapalı</div><div class="d" id="vDesc"></div></div>
+    </div>
+    <div id="vList"></div>
+    <div class="empty hide" id="vNone">Ağda henüz VPN sunucusu yok. Bir cihazda aşağıdaki anahtarı açın; diğer cihazlar tek tıkla bağlanır.</div>
+    <div class="sec" id="vKillSec">
+      <div class="switch" id="vKill"><div class="txt"><b>VPN düşerse interneti kes</b><span>VPN sunucusuna ulaşılamazsa trafik şifresiz, doğrudan gitmez; sunucu dönünce kendiliğinden açılır.</span></div><div class="tg"></div></div>
+    </div>
+    <div class="sec hide" id="vForceSec">
+      <div class="switch" id="vForce"><div class="txt"><b>Bu bilgisayardaki herkese zorunlu</b><span>Yönetici ayarı: seçili VPN sunucusu tüm kullanıcılara uygulanır, kimse kapatamaz.</span></div><div class="tg"></div></div>
+    </div>
+    <div class="note muted hide" id="vNote" style="font-size:12px;margin-top:10px"></div>
+    <div class="sec" id="vServerSec">
+      <div class="switch" id="vServer"><div class="txt"><b>Bu cihaz VPN sunucusu olsun</b><span>Diğer cihazlar internete bu cihazın bağlantısı üzerinden çıkabilir.</span></div><div class="tg"></div></div>
+    </div>
+    <div class="err" id="vErr"></div>
+  </div>
+
+  <div class="card" data-tab="peers">
     <h2>Cihazlar <span id="netName" style="text-transform:none;letter-spacing:0;color:var(--soft)"></span></h2>
     <div id="peers"></div>
     <div class="empty hide" id="noPeers">Ağda başka cihaz yok.</div>
   </div>
 
-  <div class="card" id="mgmt">
+  <div class="card" id="mgmt" data-tab="mgmt">
     <h2>Ağ yönetimi <span class="tag" id="mRole" style="letter-spacing:0;margin:0"></span></h2>
     <div id="mMembers"></div>
     <div id="mInvites"></div>
@@ -187,52 +258,113 @@ const App = () => window.go.main.App;
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const blockView = (b) => String(b || "").replace(/\.0\/24$/, ".*");
 let st = null;
+let tab = localStorage.getItem("tab") || "self";
 const initial = () => ((me && (me.user.name || me.user.email)) || "?").trim().charAt(0).toLocaleUpperCase("tr");
 
 const ROLE = { owner: "Sahip", admin: "Yönetici", member: "Üye" };
 let me = null, detail = null, picking = false, lastAcct = 0;
 
 function render() {
-  const view = !st.logged_in && !st.registered ? "login" : (!st.registered || picking) ? "pick" : "main";
-  for (const v of ["login", "pick", "main"]) $(v).classList.toggle("hide", v !== view);
+  const view = st.service_down ? "down" : st.logging_in || (!st.logged_in && !st.registered) ? "login" : (!st.registered || picking) ? "pick" : "main";
+  for (const v of ["down", "login", "pick", "main"]) $(v).classList.toggle("hide", v !== view);
   if (view === "login") {
     $("lBtn").textContent = st.logging_in ? "Tarayıcıyı yeniden aç" : "Giriş yap";
     $("lText").textContent = st.logging_in ? "Tarayıcıda girişi tamamlayın; bu pencere kendiliğinden devam eder." : "Devam etmek için hesabınızla giriş yapın. Giriş tarayıcıda açılır.";
     $("lCancel").classList.toggle("hide", !st.logging_in);
     $("lCodeBox").classList.toggle("hide", !st.login_code);
     $("lCode").textContent = st.login_code || "";
+    $("lLinkBox").classList.toggle("hide", !st.login_url);
+    if ($("lLink").value !== (st.login_url || "")) $("lLink").value = st.login_url || "";
     $("lErr").textContent = st.error || "";
     return;
   }
+  if (view === "down") { $("dErr").textContent = ""; return; }
   if (view === "pick") return renderPick();
   const running = st.connected || st.connecting || !!st.self;
   $("sCard").className = "card status " + (st.connected ? "on" : st.connecting ? "wait" : "");
   $("sText").textContent = st.connected ? "Bağlı" : st.connecting ? "Bağlanıyor…" : "Bağlı değil";
   $("sDesc").textContent = st.error ? st.error : st.connected ? (st.network + " ağı") : running ? "" : "Bağlanmak için düğmeye basın";
   $("sDesc").style.color = st.error ? "var(--bad)" : "";
-  $("toggle").title = running ? "Bağlantıyı kes" : "Bağlan";
+  renderVPN();
+  $("toggle").title = !st.can_device ? "Bağlantıyı yalnızca cihazı ekleyen kullanıcı ya da bir yönetici açıp kapatabilir" : running ? "Bağlantıyı kes" : "Bağlan";
+  $("toggle").disabled = !st.can_device;
+  $("blkSec").classList.toggle("hide", !st.can_device);
   const s = st.self;
   $("selfIP").textContent = s ? s.ip : "–";
-  $("selfName").textContent = s ? `${s.name} · .${s.index}` : st.name;
+  $("selfName").textContent = s ? `${s.name} · .${s.index}${s.dns_name ? " · " + s.dns_name : ""}` : st.name;
   $("selfBlock").textContent = s ? blockView(s.block) : "–";
   $("netName").textContent = st.network ? "· " + st.network : "";
   $("peers").innerHTML = (st.peers || []).map(p => `
-    <div class="row"><span><span class="dot ${p.online ? "on" : ""}"></span>${esc(p.name)} <span class="muted">.${p.index}</span>${p.online ? ` <span class="tag" title="${p.relayed ? "Doğrudan bağlanılamadı; trafik sunucu üzerinden (şifreli) aktarılıyor" : "Doğrudan bağlantı"}">${p.relayed ? "relay" : "doğrudan"}</span>` : ""}</span>
-    <span class="mono">${esc(p.ip)}</span></div>`).join("");
+    <div class="row"><span><span class="dot ${p.online ? "on" : ""}"></span>${esc(p.name)} <span class="muted">.${p.index}</span>${p.exit ? ' <span class="tag vpn">VPN</span>' : ""}${p.online ? ` <span class="tag" title="${p.relayed ? "Doğrudan bağlanılamadı; trafik sunucu üzerinden (şifreli) aktarılıyor" : "Doğrudan bağlantı"}">${p.relayed ? "relay" : "doğrudan"}</span>` : ""}</span>
+    <span class="mono" style="text-align:right">${esc(p.ip)}${p.dns_name ? `<br><span class="muted" style="font-size:.85em" title="Bu adla da ulaşabilirsiniz (MagicDNS)">${esc(p.dns_name)}</span>` : ""}</span></div>`).join("");
   $("noPeers").classList.toggle("hide", (st.peers || []).length > 0 || !s);
   $("uEmail").textContent = me ? me.user.email : "";
   $("uAv").textContent = initial();
-  $("switchNet").classList.toggle("hide", !st.logged_in);
-  $("mgmt").classList.toggle("hide", !st.logged_in || !detail);
+  $("switchNet").classList.toggle("hide", !st.logged_in || !st.can_device);
+  $("logout").textContent = st.logged_in ? "Çıkış yap" : "Hesabıma giriş yap";
+  const hasMgmt = !!(st.logged_in && detail);
   if (detail) renderMgmt();
+  $("tabMgmt").classList.toggle("hide", !hasMgmt);
+  if (tab === "mgmt" && !hasMgmt) tab = "self";
+  const online = (st.peers || []).filter(p => p.online).length;
+  $("peerCount").textContent = online + "/" + (st.peers || []).length;
+  for (const b of $("tabs").children) b.classList.toggle("sel", b.dataset.t === tab);
+  for (const c of document.querySelectorAll("#main [data-tab]")) c.classList.toggle("hide", c.dataset.tab !== tab);
+}
+
+function renderVPN() {
+  const s = st.self, exits = (st.peers || []).filter(p => p.exit);
+  const via = exits.find(p => p.public_key === st.exit_via);
+  const chosen = exits.find(p => p.public_key === st.use_exit);
+  $("vpnCard").classList.toggle("vpn-on", !!via);
+  if (s && s.exit) {
+    $("vTitle").textContent = "Bu cihaz VPN sunucusu";
+    $("vDesc").textContent = "Diğer cihazlar internete buradan çıkabilir.";
+  } else if (via) {
+    $("vTitle").textContent = "VPN açık";
+    $("vDesc").textContent = "İnternet trafiğiniz " + via.name + " üzerinden gidiyor.";
+  } else if (st.exit_blocked) {
+    $("vTitle").textContent = "İnternet kesildi";
+    $("vDesc").textContent = (chosen ? chosen.name : "VPN sunucusu") + " şu an ulaşılamıyor; kill switch açık olduğu için trafik doğrudan gitmiyor.";
+  } else if (st.use_exit) {
+    $("vTitle").textContent = "VPN bekleniyor…";
+    $("vDesc").textContent = chosen ? chosen.name + " çevrimiçi olunca trafik onun üzerinden gidecek." : "Seçilen VPN sunucusu artık yok.";
+  } else {
+    $("vTitle").textContent = "VPN kapalı";
+    $("vDesc").textContent = exits.length ? "İnternet trafiğini bir cihaz üzerinden geçirmek için bağlanın." : "İnternet trafiğiniz doğrudan gidiyor.";
+  }
+  const meServer = s && s.exit;
+  $("vList").innerHTML = meServer ? "" : exits.map(p => {
+    const on = p.public_key === st.use_exit;
+    return `<div class="vopt ${on ? "active" : ""}"><span class="dot ${p.online ? "on" : ""}"></span><span class="n">${esc(p.name)} <span class="muted mono" style="font-weight:400">${esc(p.ip)}</span></span>
+      <button class="x ${on ? "danger" : "primary"}" data-vpn="${on ? "" : esc(p.public_key)}" ${!on && !p.online ? "disabled title=\"Çevrimdışı\"" : ""}>${on ? "Bağlantıyı kes" : "Bağlan"}</button></div>`;
+  }).join("");
+  $("vNone").classList.toggle("hide", exits.length > 0 || !!meServer);
+  $("vServer").classList.toggle("on", !!meServer);
+  $("vKill").classList.toggle("on", !!st.kill_switch);
+  $("vKillSec").classList.toggle("hide", !!meServer);
+  $("vServerSec").classList.toggle("hide", !s || !st.can_device);
+  const locked = st.forced && !st.admin;
+  const byOther = !!st.vpn_by && !st.admin;
+  for (const b of $("vList").querySelectorAll("button")) if (locked || byOther) b.disabled = true;
+  $("vKill").classList.toggle("disabled", locked);
+  $("vForceSec").classList.toggle("hide", !st.admin || !!meServer || !exits.length);
+  $("vForce").classList.toggle("on", !!st.forced);
+  const notes = [];
+  if (st.forced) notes.push("VPN bir yönetici tarafından bu bilgisayardaki herkese zorunlu tutuluyor" + (st.admin ? "." : "; değiştiremezsiniz."));
+  else if (st.vpn_by) notes.push("VPN şu an " + st.vpn_by + " tarafından açık; tüm bilgisayarı etkiliyor.");
+  if (!meServer && st.vpn_scope === "user" && !st.forced) notes.push("VPN yalnızca sizin (" + (st.user || "bu kullanıcı") + ") trafiğinizi etkiler; diğer kullanıcılar kendi seçimlerini yapar.");
+  if (!meServer && st.vpn_scope === "machine" && !st.forced) notes.push("Windows'ta VPN tüm bilgisayarı etkiler; oturumunuzu kapatınca ya da başka kullanıcıya geçilince kapanır.");
+  $("vNote").textContent = notes.join(" ");
+  $("vNote").classList.toggle("hide", !notes.length);
 }
 
 function renderPick() {
   const nets = (me && me.networks) || [], inv = (me && me.invites) || [];
-  $("pNets").innerHTML = nets.map(n => `<div class="row"><span>${esc(n.name)} <span class="tag">${ROLE[n.role] || n.role}</span>${n.id === st.network_id ? ' <span class="tag">bu cihaz</span>' : ""}</span><button class="primary x" data-use="${esc(n.id)}">Bu ağa ekle</button></div>`).join("");
+  $("pNets").innerHTML = nets.map(n => `<div class="row"><span>${esc(n.name)} <span class="tag">${ROLE[n.role] || n.role}</span>${n.id === st.network_id ? ' <span class="tag">bu cihaz</span>' : ""}${n.owner ? `<br><span class="muted" style="font-size:12px">Kurucu: ${esc(n.owner)}</span>` : ""}</span><button class="primary x" data-use="${esc(n.id)}">Bu ağa ekle</button></div>`).join("");
   $("pNone").classList.toggle("hide", nets.length > 0);
   $("pInvCard").classList.toggle("hide", inv.length === 0);
-  $("pInv").innerHTML = inv.map(n => `<div class="row"><span>${esc(n.name)} <span class="tag">${ROLE[n.role] || n.role}</span></span><button class="x" data-accept="${esc(n.id)}">Kabul et</button></div>`).join("");
+  $("pInv").innerHTML = inv.map(n => `<div class="row"><span>${esc(n.name)} <span class="tag">${ROLE[n.role] || n.role}</span>${n.owner ? `<br><span class="muted" style="font-size:12px">Kurucu: ${esc(n.owner)}</span>` : ""}</span><button class="x" data-accept="${esc(n.id)}">Kabul et</button></div>`).join("");
   $("pUser").textContent = me ? me.user.email : "";
   $("pAv").textContent = initial();
 }
@@ -248,7 +380,7 @@ function renderMgmt() {
       ? `<select data-role="${esc(m.id)}"><option value="member" ${m.role === "member" ? "selected" : ""}>Üye</option><option value="admin" ${m.role === "admin" ? "selected" : ""}>Yönetici</option></select>`
       : `<span class="tag">${ROLE[m.role]}</span>`;
     const rm = m.role !== "owner" && (admin || mine) ? `<button class="x danger" data-rm="${esc(m.id)}">${mine ? "Ayrıl" : "Çıkar"}</button>` : "";
-    const devs = (owners[m.email] || []).map(d => `<div class="row" style="padding-left:16px"><span class="muted">${esc(d.name)} · <span class="mono">${esc(d.ip)}</span></span>${admin || mine ? `<button class="x danger" data-rmdev="${esc(d.public_key)}">Kaldır</button>` : ""}</div>`).join("");
+    const devs = (owners[m.email] || []).map(d => `<div class="row" style="padding-left:16px"><span class="muted">${esc(d.name)} · <span class="mono">${esc(d.ip)}</span></span>${admin || mine ? `<span class="inline">${d.exit ? `<button class="x" data-exit="${esc(d.public_key)}" data-on="0" title="Bu cihazın VPN sunucusunu kapat">VPN'i kapat</button>` : ""}<button class="x danger" data-rmdev="${esc(d.public_key)}">Kaldır</button></span>` : ""}</div>`).join("");
     return `<div class="row"><span>${esc(m.name || m.email)} <span class="muted">${esc(m.email)}</span></span><span class="inline">${roleCtl}${rm}</span></div>${devs}`;
   }).join("");
   $("mInvites").innerHTML = (detail.invites || []).map(i => `<div class="row"><span class="muted">Davet: ${esc(i.email)} <span class="tag">${ROLE[i.role]}</span></span>${admin ? `<button class="x" data-uninv="${esc(i.email)}">İptal</button>` : ""}</div>`).join("");
@@ -278,9 +410,20 @@ async function busy(btn, fn, errEl) {
 const mg = (method, what, body) => App().Manage(st.network_id, method, what, body);
 
 $("lBtn").onclick = () => busy($("lBtn"), () => App().Login(), $("lErr"));
+$("lLink").onclick = () => $("lLink").select();
+$("lCopy").onclick = async () => {
+  try { await App().CopyText($("lLink").value); $("lCopy").textContent = "Kopyalandı"; }
+  catch { $("lLink").select(); document.execCommand("copy"); $("lCopy").textContent = "Kopyalandı"; }
+  setTimeout(() => $("lCopy").textContent = "Kopyala", 1500);
+};
 $("lCancel").onclick = () => busy($("lCancel"), () => App().CancelLogin(), null);
 $("pNewBtn").onclick = () => busy($("pNewBtn"), async () => { await App().CreateNetwork($("pNew").value); $("pNew").value = ""; }, $("pErr"));
-$("pLogout").onclick = $("logout").onclick = (e) => busy(e.target, async () => { picking = false; await App().Logout(); }, null);
+$("pLogout").onclick = $("logout").onclick = (e) => busy(e.target, async () => {
+  picking = false;
+  if (!st.logged_in) return App().Login();
+  if (st.can_device && st.registered && !confirm("Çıkış yapınca bu cihaz da ağdan çıkarılır (cihazı siz eklediniz). Devam edilsin mi?")) return;
+  await App().Logout();
+}, null);
 $("switchNet").onclick = () => { picking = true; refresh(true); };
 $("pick").onclick = (e) => {
   const b = e.target.closest("button"); if (!b) return;
@@ -291,6 +434,7 @@ $("mgmt").onclick = (e) => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.rm && confirm("Bu üye ve cihazları ağdan çıkarılsın mı?")) busy(b, () => mg("DELETE", "members", { user_id: b.dataset.rm }), $("mErr"));
   if (b.dataset.rmdev && confirm("Bu cihaz ağdan kaldırılsın mı?")) busy(b, () => mg("DELETE", "devices", { public_key: b.dataset.rmdev }), $("mErr"));
+  if (b.dataset.exit) busy(b, () => mg("POST", "devices/exit", { public_key: b.dataset.exit, enabled: b.dataset.on === "1" }), $("mErr"));
   if (b.dataset.uninv) busy(b, () => mg("DELETE", "invites", { email: b.dataset.uninv }), $("mErr"));
 };
 $("mgmt").onchange = (e) => {
@@ -299,6 +443,35 @@ $("mgmt").onchange = (e) => {
 };
 $("mInvBtn").onclick = () => busy($("mInvBtn"), async () => { await mg("POST", "invites", { email: $("mEmail").value.trim(), role: $("mInvRole").value }); $("mEmail").value = ""; }, $("mErr"));
 $("toggle").onclick = () => busy($("toggle"), () => (st.self || st.connecting) ? App().Disconnect() : App().Connect(), null);
+$("tabs").onclick = (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  tab = b.dataset.t; localStorage.setItem("tab", tab); render();
+};
+$("vList").onclick = (e) => {
+  const b = e.target.closest("button"); if (!b || b.dataset.vpn === undefined) return;
+  busy(b, () => App().UseVPN(b.dataset.vpn), $("vErr"));
+};
+$("vKill").onclick = async () => {
+  const el = $("vKill"), on = !el.classList.contains("on");
+  el.classList.add("busy"); $("vErr").textContent = "";
+  try { await App().SetKillSwitch(on); } catch (e) { $("vErr").textContent = String(e); }
+  el.classList.remove("busy"); await refresh(true);
+};
+$("vServer").onclick = async () => {
+  const el = $("vServer"), on = !el.classList.contains("on");
+  el.classList.add("busy"); $("vErr").textContent = "";
+  try { await App().SetVPNServer(on); } catch (e) { $("vErr").textContent = String(e); }
+  el.classList.remove("busy"); await refresh(true);
+};
+$("vForce").onclick = async () => {
+  const el = $("vForce"), on = !el.classList.contains("on");
+  const exits = (st.peers || []).filter(p => p.exit);
+  const key = on ? (st.use_exit || (exits.find(p => p.online) || exits[0] || {}).public_key || "") : "";
+  if (on && !key) { $("vErr").textContent = "Önce bir VPN sunucusu seçin."; return; }
+  el.classList.add("busy"); $("vErr").textContent = "";
+  try { await App().SetForce(key, !!st.kill_switch); } catch (e) { $("vErr").textContent = String(e); }
+  el.classList.remove("busy"); await refresh(true);
+};
 $("blkBtn").onclick = () => busy($("blkBtn"), async () => { await App().SetBlock($("blk").value); $("blk").value = ""; }, $("blkErr"));
 
 window.addEventListener("load", () => { refresh(true); setInterval(() => refresh(false), 1500); });

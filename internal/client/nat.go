@@ -6,6 +6,8 @@ import (
 	"sync/atomic"
 
 	"golang.zx2c4.com/wireguard/tun"
+
+	"pronetworkmanager/internal/ipam"
 )
 
 // natTun, işletim sistemi ile WireGuard arasında IPv4 adreslerini çevirir.
@@ -40,14 +42,58 @@ func (t *natTun) Read(bufs [][]byte, sizes []int, offset int) (int, error) {
 	return n, err
 }
 
-// Write: tünelden gelen paketler (iç -> görünüm).
+// Write: tünelden gelen paketler (iç -> görünüm). Hedefi ne ProNet'in kendi adresleri ne de
+// genel internet olan paketler atılır: VPN kullanan bir cihaz, VPN sunucusunun bulunduğu
+// yerel ağa (modem paneli, yazıcı, diğer bilgisayarlar) bu yoldan ulaşamaz.
 func (t *natTun) Write(bufs [][]byte, offset int) (int, error) {
-	if m := t.m.Load(); m != nil {
-		for _, b := range bufs {
+	m := t.m.Load()
+	keep := bufs[:0]
+	for _, b := range bufs {
+		if !allowedFromTunnel(b[offset:]) {
+			continue
+		}
+		if m != nil {
 			translate(b[offset:], m.canon, m.view)
 		}
+		keep = append(keep, b)
 	}
-	return t.Device.Write(bufs, offset)
+	if len(keep) == 0 {
+		return len(bufs), nil
+	}
+	if _, err := t.Device.Write(keep, offset); err != nil {
+		return 0, err
+	}
+	return len(bufs), nil
+}
+
+// allowedFromTunnel: tünelden gelen paketin hedefi ProNet'in iç adresi ya da genel
+// internet mi? Özel/yerel ağlar, çok yayın ve bağlantı-yerel adresler reddedilir.
+func allowedFromTunnel(p []byte) bool {
+	if len(p) < 1 {
+		return false
+	}
+	var dst netip.Addr
+	switch p[0] >> 4 {
+	case 4:
+		if len(p) < 20 {
+			return false
+		}
+		dst = netip.AddrFrom4([4]byte(p[16:20]))
+		if ipam.CanonicalBlock.Contains(dst) {
+			return true
+		}
+	case 6:
+		if len(p) < 40 {
+			return false
+		}
+		dst = netip.AddrFrom16([16]byte(p[24:40]))
+		if ipam.V6Block.Contains(dst) {
+			return true
+		}
+	default:
+		return false
+	}
+	return isPublic(dst)
 }
 
 const (

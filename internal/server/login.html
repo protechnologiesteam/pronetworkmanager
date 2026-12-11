@@ -407,7 +407,7 @@ async function proceed(user) {
   $("invites").replaceChildren(...inv.map((n) => {
     const row = document.createElement("label"); row.className = "invite";
     const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = true; cb.value = n.id; cb.onchange = render;
-    const t = document.createElement("span"); t.textContent = `${n.name} ağına katıl (${n.role === "admin" ? "yönetici" : "üye"})`;
+    const t = document.createElement("span"); t.textContent = `${n.name} ağına katıl (${n.role === "admin" ? "yönetici" : "üye"})${n.owner ? " · kurucu: " + n.owner : ""}`;
     row.append(cb, t); return row;
   }));
   render();
@@ -423,7 +423,7 @@ function render() {
   $("newNetBox").classList.toggle("hide", !needNew);
   $("pickBox").classList.toggle("hide", isApp || needNew || nets.length < 2);
   const cur = $("netPick").value;
-  $("netPick").replaceChildren(...nets.map((n) => { const o = document.createElement("option"); o.value = n.id; o.textContent = n.name; return o; }));
+  $("netPick").replaceChildren(...nets.map((n) => { const o = document.createElement("option"); o.value = n.id; o.textContent = n.owner ? `${n.name} (kurucu: ${n.owner})` : n.name; return o; }));
   if (nets.some((n) => n.id === cur)) $("netPick").value = cur;
   $("approveBtn").textContent = isApp ? "Uygulamaya giriş yap" : "Cihazı ekle";
 }

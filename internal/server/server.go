@@ -38,6 +38,7 @@ type node struct {
 	TokenHash     string         `json:"token_hash"`      // cihaz anahtarının SHA-256'sı
 	Token         string         `json:"token,omitempty"` // eski biçim; açılışta hash'e çevrilir
 	LocalPrefixes []netip.Prefix `json:"local_prefixes,omitempty"`
+	Exit          bool           `json:"exit,omitempty"` // VPN sunucusu (çıkış noktası)
 	Created       time.Time      `json:"created"`
 	LastSeen      time.Time      `json:"last_seen"`
 }
@@ -174,6 +175,7 @@ func (s *Server) Handler() http.Handler {
 	apiMux.HandleFunc("POST /api/netmap", s.auth(s.handleNetMap))
 	apiMux.HandleFunc("POST /api/setipblock", s.auth(s.handleSetIPBlock))
 	apiMux.HandleFunc("POST /api/logout", s.auth(s.handleDeviceLogout))
+	apiMux.HandleFunc("POST /api/exit", s.auth(s.handleSetExit))
 	apiMux.HandleFunc("GET /api/relay", s.auth(s.handleRelay))
 	s.accountRoutes(apiMux)
 	apiMux.HandleFunc("/", notFound)
@@ -331,6 +333,28 @@ func (s *Server) handleSetIPBlock(w http.ResponseWriter, r *http.Request, n *nod
 	writeJSON(w, viewOf(n, n))
 }
 
+// handleSetExit: cihaz kendini VPN sunucusu yapar ya da bunu kapatır.
+func (s *Server) handleSetExit(w http.ResponseWriter, r *http.Request, n *node) {
+	var req api.ExitRequest
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&req); err != nil {
+		writeErr(w, 400, "geçersiz istek")
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.setExitLocked(n, req.Enabled)
+	writeJSON(w, viewOf(n, n))
+}
+
+func (s *Server) setExitLocked(n *node, on bool) {
+	if n.Exit == on {
+		return
+	}
+	n.Exit = on
+	log.Printf("%s: VPN sunucusu %v", n.Name, map[bool]string{true: "açıldı", false: "kapatıldı"}[on])
+	s.save()
+}
+
 // handleDeviceLogout: cihaz kendini ağdan çıkarır (çıkış yap).
 func (s *Server) handleDeviceLogout(w http.ResponseWriter, _ *http.Request, n *node) {
 	s.mu.Lock()
@@ -457,7 +481,7 @@ func (s *Server) save() error {
 func viewOf(viewer, o *node) api.Peer {
 	return api.Peer{Name: o.Name, PublicKey: o.PublicKey, Index: o.Index, Block: o.Block,
 		IP: ipam.Addr(viewer.Block, o.Index), Endpoint: o.Endpoint, Endpoints: o.Endpoints,
-		LastSeen: o.LastSeen, Online: time.Since(o.LastSeen) < api.OnlineAfter}
+		Exit: o.Exit, LastSeen: o.LastSeen, Online: time.Since(o.LastSeen) < api.OnlineAfter}
 }
 
 func hashToken(t string) string {

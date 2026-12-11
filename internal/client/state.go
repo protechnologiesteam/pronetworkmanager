@@ -15,6 +15,10 @@ type State struct {
 	UserToken  string `json:"user_token,omitempty"` // uygulama oturumu (pnu-…); yalnızca masaüstü uygulaması
 	NetworkID  string `json:"network_id,omitempty"` // cihazın bağlı olduğu ağ
 	ListenPort int    `json:"listen_port"`
+	// UseExit: internet trafiğinin geçirileceği VPN sunucusunun public key'i (boş: kapalı).
+	UseExit string `json:"use_exit,omitempty"`
+	// KillSwitch: VPN sunucusuna ulaşılamazsa interneti kes (trafik doğrudan gitmesin).
+	KillSwitch bool `json:"kill_switch,omitempty"`
 }
 
 func DefaultStatePath() string {

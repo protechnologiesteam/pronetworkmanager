@@ -45,6 +45,30 @@ func (s *Server) ensureUserLocked(id *Identity) (*user, error) {
 	return u, s.save()
 }
 
+// errNameTaken: ağ adları benzersizdir (büyük/küçük harf ayrımı yapılmaz).
+var errNameTaken = "bu adla bir ağ zaten var; başka bir ad seçin"
+
+func (s *Server) nameTakenLocked(name, exceptID string) bool {
+	for _, nw := range s.st.Networks {
+		if nw.ID != exceptID && strings.EqualFold(strings.ToLower(nw.Name), strings.ToLower(name)) {
+			return true
+		}
+	}
+	return false
+}
+
+// refLocked, ağın kullanıcıya gösterilen özetidir (kurucusuyla).
+func (s *Server) refLocked(nw *network, role string) api.NetworkRef {
+	ref := api.NetworkRef{ID: nw.ID, Name: nw.Name, Role: role}
+	if o := s.st.Users[nw.Owner]; o != nil {
+		ref.Owner = o.Name
+		if ref.Owner == "" {
+			ref.Owner = o.Email
+		}
+	}
+	return ref
+}
+
 func (s *Server) createNetworkLocked(owner *user, name string) *network {
 	nw := &network{ID: "n" + randHex(6), Name: name, Owner: owner.ID, Created: time.Now(),
 		Members: map[string]string{owner.ID: api.RoleOwner}, Invites: map[string]*invite{}}
@@ -58,7 +82,7 @@ func (s *Server) pendingInvitesLocked(u *user) []api.NetworkRef {
 	out := []api.NetworkRef{}
 	for _, nw := range s.st.Networks {
 		if inv := nw.Invites[u.Email]; inv != nil && time.Now().Before(inv.Expires) && nw.Members[u.ID] == "" {
-			out = append(out, api.NetworkRef{ID: nw.ID, Name: nw.Name, Role: inv.Role})
+			out = append(out, s.refLocked(nw, inv.Role))
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
@@ -69,7 +93,7 @@ func (s *Server) networksOfLocked(u *user) []api.NetworkRef {
 	out := []api.NetworkRef{}
 	for _, nw := range s.st.Networks {
 		if r := nw.Members[u.ID]; r != "" {
-			out = append(out, api.NetworkRef{ID: nw.ID, Name: nw.Name, Role: r})
+			out = append(out, s.refLocked(nw, r))
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
@@ -113,6 +137,7 @@ func (s *Server) accountRoutes(m *http.ServeMux) {
 	m.HandleFunc("DELETE /api/networks/{net}/members", s.member(api.RoleMember, s.handleRemoveMember))
 	m.HandleFunc("POST /api/networks/{net}/devices/rename", s.member(api.RoleMember, s.handleRenameDevice))
 	m.HandleFunc("DELETE /api/networks/{net}/devices", s.member(api.RoleMember, s.handleRemoveDevice))
+	m.HandleFunc("POST /api/networks/{net}/devices/exit", s.member(api.RoleMember, s.handleDeviceExit))
 }
 
 func (s *Server) userAuth(h func(http.ResponseWriter, *http.Request, *user)) http.HandlerFunc {
@@ -227,12 +252,16 @@ func (s *Server) handleCreateNetwork(w http.ResponseWriter, r *http.Request, u *
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.nameTakenLocked(name, "") {
+		writeErr(w, 409, errNameTaken)
+		return
+	}
 	nw := s.createNetworkLocked(u, name)
 	if err := s.save(); err != nil {
 		writeErr(w, 500, err.Error())
 		return
 	}
-	writeJSON(w, api.NetworkRef{ID: nw.ID, Name: nw.Name, Role: api.RoleOwner})
+	writeJSON(w, s.refLocked(nw, api.RoleOwner))
 }
 
 func (s *Server) handleAcceptInvite(w http.ResponseWriter, r *http.Request, u *user) {
@@ -300,6 +329,10 @@ func (s *Server) handleRenameNetwork(w http.ResponseWriter, r *http.Request, _ *
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.nameTakenLocked(name, nw.ID) {
+		writeErr(w, 409, errNameTaken)
+		return
+	}
 	nw.Name = name
 	s.save()
 	writeJSON(w, map[string]bool{"ok": true})
@@ -480,5 +513,31 @@ func (s *Server) handleRemoveDevice(w http.ResponseWriter, r *http.Request, u *u
 	delete(s.st.Nodes, n.PublicKey)
 	log.Printf("%s (numara %d) %s ağından çıkarıldı", n.Name, n.Index, nw.Name)
 	s.save()
+	writeJSON(w, map[string]bool{"ok": true})
+}
+
+// handleDeviceExit: panelden bir cihazın VPN sunucusunu KAPATIR (sahibi ya da yönetici).
+// Açmak yalnızca cihazın kendisinden (kendi arayüzü/komut satırı, /api/exit) yapılabilir.
+func (s *Server) handleDeviceExit(w http.ResponseWriter, r *http.Request, u *user, nw *network, role string) {
+	var req api.ExitRequest
+	if !decode(w, r, &req) {
+		return
+	}
+	if req.Enabled {
+		writeErr(w, 403, "VPN sunucusu yalnızca cihazın kendi arayüzünden açılabilir")
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := s.st.Nodes[req.PublicKey]
+	if n == nil || n.Network != nw.ID {
+		writeErr(w, 404, "cihaz bulunamadı")
+		return
+	}
+	if n.Owner != u.ID && roleRank(role) < roleRank(api.RoleAdmin) {
+		writeErr(w, 403, "bu cihaz size ait değil")
+		return
+	}
+	s.setExitLocked(n, req.Enabled)
 	writeJSON(w, map[string]bool{"ok": true})
 }

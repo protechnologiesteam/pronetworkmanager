@@ -47,21 +47,38 @@ Windows'ta `pronet.exe` dosyasının yanında **wintun.dll** olmalı (https://ww
 - Sahip ve yöneticiler e-posta adresiyle davet oluşturur. Davet edilen kişiye indirme bağlantısı içeren bir davet e-postası gider (sunucuda Brevo ayarlıysa). Aynı e-postayla giriş yapınca daveti kabul eder.
 - Giriş sayfaları: `https://pnm.protechnologies.com.tr/login/app/<kod>` (masaüstü uygulaması) ve `https://pnm.protechnologies.com.tr/login/network/<kod>` (CLI ile cihaz kaydı).
 
+## Kurulum
+
+- **Windows:** `ProNetworkManager-Setup-<sürüm>.exe` sürümler sayfasından indirilir. Kurulum bir kez yönetici onayı ister ve **ProNetworkManager** servisini kaydeder. Uygulama sonrasında yönetici yetkisi istemeden açılır.
+- **Debian / Ubuntu / Raspberry Pi OS:** `sudo apt install ./pronetworkmanager_<sürüm>_<mimari>.deb`. Kaldırmak için `sudo apt purge pronetworkmanager`.
+- **Diğer Linux dağıtımları:** `curl -fsSL https://github.com/protechnologiesteam/pronetworkmanager/releases/latest/download/install.sh | sudo sh`. Kaldırmak için `sudo sh /usr/lib/ProNetworkManager/uninstall.sh`.
+
+Her kurulum temiz başlar: önceki hesap oturumları ve cihaz anahtarları silinir.
+
+## Servis
+
+Ağı her zaman çalışan **ProNetworkManager** servisi yönetir. Masaüstü uygulaması ve `pronet` komutu ona yerel bir bağlantıdan konuşur (Windows'ta named pipe, Linux'ta `/run/ProNetworkManager/pnm.sock`). Servis isteği yapan işletim sistemi kullanıcısını bağlantının kendisinden okur ve yetkiyi ona göre verir.
+
+- **Linux:** servis root değil, yalnızca ağ yetkileri (`CAP_NET_ADMIN`, `CAP_NET_RAW`, `CAP_NET_BIND_SERVICE`) olan `ProNetworkManager` kullanıcısıyla çalışır. VPN kullanıcı başınadır: yalnızca açan kullanıcının trafiği tünelden gider.
+- **Windows:** servis SYSTEM olarak, kısıtlı bir yetki listesiyle çalışır. VPN tüm bilgisayarı etkiler; açan kullanıcının oturumu kapanınca ya da başka kullanıcıya geçilince kapanır.
+- Her kullanıcı kendi ProNet hesabıyla girer. Cihazın ağını değiştirmek, onu VPN sunucusu yapmak ve bağlantıyı kesmek cihazı ekleyen kullanıcıya ve yöneticilere açıktır.
+- Yönetici VPN'i bilgisayardaki herkese zorunlu kılabilir (`pronet force <cihaz>`).
+- **MagicDNS:** her cihaza `<ad>.pnm` adıyla ulaşılır.
+
 ## Kullanım
 
 ### Komut satırı
 
 ```sh
-# Her cihazda (Windows: yönetici terminali, Linux: sudo)
-pronet up
-#   Cihaz kayıtlı değilse bir giriş linki basar. Linki tarayıcıda açın,
-#   giriş yapın ve cihazın katılacağı ağı seçin; kayıt tamamlanınca tünel açılır.
-
-# Başka bir terminalde
-pronet status            # ağ ve eşlerin durumu
-pronet ip                # bu cihazın ağ IP'si
+pronet status                # ağ ve eşlerin durumu
+pronet login                 # hesabınıza giriş (bağlantıyı tarayıcıda açın)
+pronet join <ağ>             # bu cihazı ağa ekler
+pronet vpn <cihaz>|off       # internet trafiğinizi bir VPN sunucusundan geçirir
+pronet vpn-server on|off     # bu cihazı VPN sunucusu yapar
+pronet killswitch on|off     # VPN düşerse internetiniz kesilsin
+pronet force <cihaz>|off     # (yönetici) VPN'i herkese zorunlu kılar
 pronet setipblock 10.10.3.*
-pronet logout            # cihazın oturumunu kapatır
+pronet logout
 ```
 
 ### Masaüstü uygulaması

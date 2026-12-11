@@ -72,9 +72,10 @@ type User struct {
 
 // NetworkRef, kullanıcının üye olduğu (ya da davet edildiği) bir ağdır.
 type NetworkRef struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	Role string `json:"role"`
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Role  string `json:"role"`
+	Owner string `json:"owner,omitempty"` // ağı kuran kişinin adı (yoksa e-postası)
 }
 
 // Me, uygulamaya giriş yapmış kullanıcının hesabıdır.
@@ -169,7 +170,12 @@ type Peer struct {
 	Endpoint  string       `json:"endpoint,omitempty"`
 	Endpoints []string     `json:"endpoints,omitempty"`
 	// Relayed, istemcinin kendisinin doldurduğu bilgidir: bu eşe relay üzerinden mi gidiliyor.
-	Relayed  bool      `json:"relayed,omitempty"`
+	Relayed bool `json:"relayed,omitempty"`
+	// DNSName, istemcinin doldurduğu MagicDNS adıdır (ör. "laptop.pnm").
+	DNSName string `json:"dns_name,omitempty"`
+	// Exit: cihaz VPN sunucusudur (çıkış noktası); diğer cihazlar internet trafiklerini
+	// onun üzerinden geçirebilir.
+	Exit     bool      `json:"exit,omitempty"`
 	LastSeen time.Time `json:"last_seen"`
 	Online   bool      `json:"online"`
 }
@@ -180,6 +186,18 @@ type NetMap struct {
 	Version   uint64 `json:"version"`
 	Self      Peer   `json:"self"`
 	Peers     []Peer `json:"peers"`
+	// ExitVia, istemcinin kendisinin doldurduğu bilgidir: internet trafiği şu an bu
+	// VPN sunucusunun (public key) üzerinden gidiyor. Boşsa doğrudan.
+	ExitVia string `json:"exit_via,omitempty"`
+	// ExitBlocked: VPN sunucusuna ulaşılamıyor ve kill switch açık; internet kesik.
+	ExitBlocked bool `json:"exit_blocked,omitempty"`
+}
+
+// ExitRequest, bir cihazın VPN sunucusu olmasını açar/kapatır. PublicKey yalnızca
+// yönetim panelinden (başka bir cihaz için) gönderilir.
+type ExitRequest struct {
+	PublicKey string `json:"public_key,omitempty"`
+	Enabled   bool   `json:"enabled"`
 }
 
 type SetIPBlockRequest struct {
